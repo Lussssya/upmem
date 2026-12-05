@@ -1,0 +1,219 @@
+package prim
+
+import (
+	"encoding/binary"
+	"errors"
+	"fmt"
+	"math"
+	"os"
+	"path/filepath"
+	"uPIMulator/src/abi/encoding"
+	"uPIMulator/src/misc"
+)
+
+const siftMetadataDimensions = 128
+const siftMetadataMaxCandidates = 2
+
+type SiftMetadataSearch struct {
+	numDpus        int
+	queryID        int
+	minimumDay     int
+	candidateLimit int
+	query           []float32
+	candidateIDs    []uint32
+	candidates      [][]float32
+	expectedID      uint32
+	expectedBits    uint32
+}
+
+func (this *SiftMetadataSearch) Init(commandLineParser *misc.CommandLineParser) {
+	numChannels := int(commandLineParser.IntParameter("num_channels"))
+	numRanksPerChannel := int(commandLineParser.IntParameter("num_ranks_per_channel"))
+	numDpusPerRank := int(commandLineParser.IntParameter("num_dpus_per_rank"))
+	params := commandLineParser.DataPrepParams()
+
+	if len(params) != 3 {
+		panic(errors.New("SIFT_METADATA_SEARCH expects query ID, minimum day, and candidate limit"))
+	}
+	if params[1] < 0 {
+		panic(errors.New("minimum day must be nonnegative"))
+	}
+	if params[2] < 1 || params[2] > siftMetadataMaxCandidates {
+		panic(errors.New("candidate limit must be one or two"))
+	}
+
+	datasetDir := os.Getenv("UPIMULATOR_SIFT_DIR")
+	if datasetDir == "" {
+		panic(errors.New("UPIMULATOR_SIFT_DIR is not set"))
+	}
+	base, err := readSiftFvecs(filepath.Join(datasetDir, "siftsmall_base.fvecs"))
+	if err != nil {
+		panic(err)
+	}
+	queries, err := readSiftFvecs(filepath.Join(datasetDir, "siftsmall_query.fvecs"))
+	if err != nil {
+		panic(err)
+	}
+	if params[0] < 0 || params[0] >= len(queries) {
+		panic(errors.New("query ID is out of range"))
+	}
+
+	this.numDpus = numChannels * numRanksPerChannel * numDpusPerRank
+	this.queryID = params[0]
+	this.minimumDay = params[1]
+	this.candidateLimit = params[2]
+	this.query = queries[this.queryID]
+	this.candidateIDs = make([]uint32, 0, this.candidateLimit)
+	this.candidates = make([][]float32, 0, this.candidateLimit)
+
+	for id, vector := range base {
+		// Synthetic metadata matches the functional-simulator experiment:
+		// vector ID i has upload date 2000-01-01 + i days.
+		if id >= this.minimumDay {
+			this.candidateIDs = append(this.candidateIDs, uint32(id))
+			this.candidates = append(this.candidates, vector)
+			if len(this.candidates) == this.candidateLimit {
+				break
+			}
+		}
+	}
+	if len(this.candidates) == 0 {
+		panic(errors.New("metadata filter selected no candidates"))
+	}
+
+	this.expectedID, this.expectedBits = this.cpuReference()
+}
+
+func (this *SiftMetadataSearch) InputDpuHost(execution int, dpuID int) map[string]*encoding.ByteStream {
+	this.validate(execution, dpuID)
+	return map[string]*encoding.ByteStream{
+		"candidate_count": siftMetadataWord32(uint32(len(this.candidates))),
+	}
+}
+
+func (this *SiftMetadataSearch) OutputDpuHost(execution int, dpuID int) map[string]*encoding.ByteStream {
+	this.validate(execution, dpuID)
+	result := new(encoding.ByteStream)
+	result.Init()
+	result.Merge(siftMetadataWord32(this.expectedID))
+	result.Merge(siftMetadataWord32(this.expectedBits))
+	return map[string]*encoding.ByteStream{"search_output": result}
+}
+
+func (this *SiftMetadataSearch) InputDpuMramHeapPointerName(
+	execution int,
+	dpuID int,
+) (int64, *encoding.ByteStream) {
+	this.validate(execution, dpuID)
+	input := new(encoding.ByteStream)
+	input.Init()
+
+	for _, value := range this.query {
+		input.Merge(siftMetadataWord32(math.Float32bits(value)))
+	}
+	for candidate := 0; candidate < siftMetadataMaxCandidates; candidate++ {
+		if candidate < len(this.candidates) {
+			for _, value := range this.candidates[candidate] {
+				input.Merge(siftMetadataWord32(math.Float32bits(value)))
+			}
+		} else {
+			for dimension := 0; dimension < siftMetadataDimensions; dimension++ {
+				input.Merge(siftMetadataWord32(0))
+			}
+		}
+	}
+	for candidate := 0; candidate < siftMetadataMaxCandidates; candidate++ {
+		if candidate < len(this.candidateIDs) {
+			input.Merge(siftMetadataWord32(this.candidateIDs[candidate]))
+		} else {
+			input.Merge(siftMetadataWord32(0))
+		}
+	}
+	return 0, input
+}
+
+func (this *SiftMetadataSearch) OutputDpuMramHeapPointerName(
+	execution int,
+	dpuID int,
+) (int64, *encoding.ByteStream) {
+	this.validate(execution, dpuID)
+	output := new(encoding.ByteStream)
+	output.Init()
+	return 0, output
+}
+
+func (this *SiftMetadataSearch) NumExecutions() int {
+	return 1
+}
+
+func (this *SiftMetadataSearch) cpuReference() (uint32, uint32) {
+	bestID := ^uint32(0)
+	bestDistance := math.Float32frombits(0x7f7fffff)
+	for candidate, vector := range this.candidates {
+		distance := float32(0)
+		for dimension := 0; dimension < siftMetadataDimensions; dimension++ {
+			difference := this.query[dimension] - vector[dimension]
+			distance += difference * difference
+		}
+		id := this.candidateIDs[candidate]
+		if distance < bestDistance || (distance == bestDistance && id < bestID) {
+			bestDistance = distance
+			bestID = id
+		}
+	}
+	return bestID, math.Float32bits(bestDistance)
+}
+
+func (this *SiftMetadataSearch) validate(execution int, dpuID int) {
+	if execution != 0 {
+		panic(errors.New("execution must be zero"))
+	}
+	if dpuID < 0 || dpuID >= this.numDpus {
+		panic(errors.New("DPU ID is out of range"))
+	}
+}
+
+func siftMetadataWord32(value uint32) *encoding.ByteStream {
+	stream := new(encoding.ByteStream)
+	stream.Init()
+	for shift := uint(0); shift < 32; shift += 8 {
+		stream.Append(uint8(value >> shift))
+	}
+	return stream
+}
+
+func readSiftFvecs(path string) ([][]float32, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("read %s: %w", path, err)
+	}
+	if len(data) < 4 {
+		return nil, fmt.Errorf("empty or truncated fvecs file: %s", path)
+	}
+	dimensions := int(binary.LittleEndian.Uint32(data[:4]))
+	if dimensions != siftMetadataDimensions {
+		return nil, fmt.Errorf("%s has dimension %d, expected %d", path, dimensions, siftMetadataDimensions)
+	}
+	recordBytes := 4 * (dimensions + 1)
+	if len(data)%recordBytes != 0 {
+		return nil, fmt.Errorf("malformed fvecs file: %s", path)
+	}
+
+	rows := len(data) / recordBytes
+	vectors := make([][]float32, rows)
+	for row := 0; row < rows; row++ {
+		offset := row * recordBytes
+		rowDimensions := int(binary.LittleEndian.Uint32(data[offset : offset+4]))
+		if rowDimensions != dimensions {
+			return nil, fmt.Errorf("inconsistent dimension at row %d in %s", row, path)
+		}
+		vector := make([]float32, dimensions)
+		for dimension := 0; dimension < dimensions; dimension++ {
+			begin := offset + 4 + 4*dimension
+			bits := binary.LittleEndian.Uint32(data[begin : begin+4])
+			vector[dimension] = math.Float32frombits(bits)
+		}
+		vectors[row] = vector
+	}
+	return vectors, nil
+}

@@ -1,0 +1,42 @@
+diff --git a/golang/uPIMulator/src/simulator/dpu/logic/alu.go b/golang/uPIMulator/src/simulator/dpu/logic/alu.go
+index a14682f..de71bf8 100644
+--- a/golang/uPIMulator/src/simulator/dpu/logic/alu.go
++++ b/golang/uPIMulator/src/simulator/dpu/logic/alu.go
+@@ -350 +350 @@ func (this *Alu) Xor(operand1 int64, operand2 int64) int64 {
+-		} else if word1.Bit(i) && word2.Bit(i) {
++		} else if word1.Bit(i) && !word2.Bit(i) {
+diff --git a/golang/uPIMulator/src/simulator/dpu/logic/alu_test.go b/golang/uPIMulator/src/simulator/dpu/logic/alu_test.go
+new file mode 100644
+index 0000000..c2602d6
+--- /dev/null
++++ b/golang/uPIMulator/src/simulator/dpu/logic/alu_test.go
+@@ -0,0 +1,29 @@
++package logic
++
++import "testing"
++
++func TestXor(t *testing.T) {
++	alu := new(Alu)
++	alu.Init()
++
++	tests := []struct {
++		name     string
++		operand1 int64
++		operand2 int64
++		expected int64
++	}{
++		{"float sign flip", 0x422c0000, 0x80000000, 0xc22c0000},
++		{"first operand only", 0x55aa55aa, 0, 0x55aa55aa},
++		{"second operand only", 0, 0x0f0f0f0f, 0x0f0f0f0f},
++		{"equal operands", 0x12345678, 0x12345678, 0},
++		{"alternating bits", 0xaaaaaaaa, 0x55555555, 0xffffffff},
++	}
++
++	for _, test := range tests {
++		t.Run(test.name, func(t *testing.T) {
++			if actual := alu.Xor(test.operand1, test.operand2); actual != test.expected {
++				t.Fatalf("Xor(%#x, %#x) = %#x, want %#x", test.operand1, test.operand2, actual, test.expected)
++			}
++		})
++	}
++}
