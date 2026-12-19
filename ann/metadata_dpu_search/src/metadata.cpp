@@ -3,10 +3,15 @@
 
 #include <algorithm>
 #include <array>
+#include <charconv>
+#include <fstream>
 #include <iomanip>
-#include <limits>
 #include <sstream>
 #include <stdexcept>
+
+#ifndef UPLOAD_METADATA_CSV
+#define UPLOAD_METADATA_CSV "../metadata/upload_dates.csv"
+#endif
 
 namespace {
 
@@ -102,16 +107,45 @@ std::string format_date(std::uint32_t day_from_2000) {
 }
 
 std::vector<UploadMetadata> generate_upload_metadata(std::size_t vector_count) {
-    if (vector_count > MAX_CANDIDATES ||
-        vector_count > std::numeric_limits<std::uint32_t>::max()) {
-        throw std::runtime_error("too many vectors for synthetic metadata");
+    // Dates are generated once in Python; C++ never runs a separate shuffle.
+    constexpr std::size_t metadata_count = 10000;
+    if (vector_count != metadata_count || vector_count > MAX_CANDIDATES) {
+        throw std::runtime_error("shared metadata requires 10000 SIFT-small base vectors");
+    }
+    std::ifstream input(UPLOAD_METADATA_CSV);
+    if (!input) {
+        throw std::runtime_error("cannot open shared metadata: " UPLOAD_METADATA_CSV);
+    }
+    std::string line;
+    if (!std::getline(input, line) || line != "base_id,day_from_2000") {
+        throw std::runtime_error("invalid shared metadata CSV header");
     }
 
     std::vector<UploadMetadata> metadata;
     metadata.reserve(vector_count);
-    for (std::size_t id = 0; id < vector_count; ++id) {
-        metadata.push_back(
-            {static_cast<std::uint32_t>(id), static_cast<std::uint32_t>(id)});
+    std::vector<bool> seen_days(metadata_count, false);
+    while (std::getline(input, line)) {
+        const auto comma = line.find(',');
+        if (comma == std::string::npos) {
+            throw std::runtime_error("metadata record must contain ID,day");
+        }
+        UploadMetadata record;
+        const char* begin = line.data();
+        const char* end = begin + line.size();
+        const auto id = std::from_chars(begin, begin + comma, record.base_id);
+        const auto day = std::from_chars(begin + comma + 1, end, record.day_from_2000);
+        // Ascending, contiguous IDs guarantee each original ID occurs once.
+        if (id.ec != std::errc{} || id.ptr != begin + comma ||
+            day.ec != std::errc{} || day.ptr != end ||
+            record.base_id != metadata.size() || record.base_id >= metadata_count ||
+            record.day_from_2000 >= metadata_count || seen_days[record.day_from_2000]) {
+            throw std::runtime_error("metadata must contain ascending IDs and unique days in 0..9999");
+        }
+        seen_days[record.day_from_2000] = true;
+        metadata.push_back(record);
+    }
+    if (input.bad() || metadata.size() != metadata_count) {
+        throw std::runtime_error("shared metadata must contain exactly 10000 records");
     }
     return metadata;
 }
@@ -135,12 +169,16 @@ FilteredCandidates filter_by_minimum_date(
         }
     }
 
+    return filtered;
+}
+
+void pack_candidate_vectors(const texmex::Matrix<float>& base,
+                            FilteredCandidates& filtered) {
     filtered.vectors.reserve(filtered.size() * filtered.dimensions);
     for (const auto id : filtered.original_ids) {
         const float* vector = base.row(static_cast<std::size_t>(id));
         filtered.vectors.insert(
             filtered.vectors.end(), vector, vector + filtered.dimensions);
     }
-    return filtered;
 }
 

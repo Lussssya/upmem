@@ -8,7 +8,8 @@ DPU_BINARY := $(BUILD_DIR)/dpu_search
 HOST_BINARY := $(BUILD_DIR)/metadata_dpu_search
 
 DPU_SOURCE := dpu/search.c
-HOST_SOURCES := src/host.cpp src/metadata.cpp ../faiss_cpp/src/vecs_io.cpp
+HOST_SOURCES := src/statistics.cpp src/host.cpp src/metadata.cpp ../faiss_cpp/src/vecs_io.cpp
+METADATA_CSV := $(abspath ../metadata/upload_dates.csv)
 HOST_INCLUDES := -Iinclude -I../faiss_cpp/include
 
 .PHONY: all run test clean versions
@@ -21,10 +22,11 @@ $(BUILD_DIR):
 $(DPU_BINARY): $(DPU_SOURCE) include/search_common.h | $(BUILD_DIR)
 	$(DPU_CC) -std=c11 -O2 -DNR_TASKLETS=1 -Iinclude -o $@ $(DPU_SOURCE)
 
-$(HOST_BINARY): $(HOST_SOURCES) include/search_common.h include/metadata.hpp | $(BUILD_DIR)
+$(HOST_BINARY): Makefile $(METADATA_CSV) $(HOST_SOURCES) include/search_common.h include/metadata.hpp include/statistics.hpp | $(BUILD_DIR)
 	$(HOST_CXX) -std=c++20 -O2 -ffp-contract=off -Wall -Wextra -Wpedantic \
 		-Wconversion -Wshadow $(HOST_INCLUDES) \
-		-DDPU_BINARY='"$(abspath $(DPU_BINARY))"' $(HOST_SOURCES) -o $@ \
+		-DDPU_BINARY='"$(abspath $(DPU_BINARY))"' \
+		-DUPLOAD_METADATA_CSV='"$(METADATA_CSV)"' $(HOST_SOURCES) -o $@ \
 		$$($(DPU_PKG_CONFIG) --cflags --libs dpu) \
 		-Wl,-rpath,$(UPMEM_HOME)/lib
 

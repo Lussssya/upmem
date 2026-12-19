@@ -12,19 +12,17 @@ physical DPU hardware.
 ## Data and metadata
 
 The experiment reuses the existing `ann/faiss_cpp` TEXMEX loader without
-changing it. Synthetic metadata is deterministic:
-
-```text
-base vector ID i -> upload date 2000-01-01 + i days
-```
-
-For 10,000 SIFT-small base vectors, dates run from 2000-01-01 through
-2027-05-18. Filtering preserves each vector's original database ID.
+changing it. Synthetic upload dates come from the shared seed-42 permutation
+in [`ann/metadata/upload_dates.csv`](../metadata/upload_dates.csv). Each original
+ID and each day from 0 through 9999 occurs exactly once. Dates still run from
+2000-01-01 through 2027-05-18, but qualifying IDs are scattered.
+See the [shared metadata guide](../metadata/README.md) for regeneration,
+validation, examples, loader paths, and a suggested line-by-line review order.
 
 ## Execution order
 
 1. The host loads base and query `.fvecs` files.
-2. `metadata.cpp` generates dates and selects IDs satisfying `upload_date >=`
+2. `metadata.cpp` loads the shared dates and selects IDs satisfying `upload_date >=`
    the requested date.
 3. The host independently computes the exact CPU reference on those candidates.
 4. The host allocates one DPU with `backend=simulator` and transfers the query,
@@ -79,5 +77,16 @@ make test
 ```
 
 The test suite covers restrictive and less restrictive dates, no candidates,
-fewer than K candidates, and multiple query IDs.
+fewer than K candidates, and multiple query IDs. It also checks the shared
+metadata invariants and independently verifies DPU results in Python against
+the CSV and original SIFT vectors, including original IDs, rankings, and distances.
 
+
+## Execution measurements
+
+Every run prints phase wall times, process CPU time, hardware-cycle availability,
+payload bytes and experiment context, then writes a CSV. Use `--stats-file PATH`
+to select the output; the default is `build/functional_statistics.csv` next to
+the compiled DPU program. All timings describe the SDK functional simulator on
+the host. See [execution statistics](../EXECUTION_STATISTICS.md) for exact scopes,
+source definitions, real examples, limitations and reproduction commands.

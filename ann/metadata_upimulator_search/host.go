@@ -2,11 +2,13 @@ package prim
 
 import (
 	"encoding/binary"
+	"encoding/csv"
 	"errors"
 	"fmt"
 	"math"
 	"os"
 	"path/filepath"
+	"strconv"
 	"uPIMulator/src/abi/encoding"
 	"uPIMulator/src/misc"
 )
@@ -19,11 +21,11 @@ type SiftMetadataSearch struct {
 	queryID        int
 	minimumDay     int
 	candidateLimit int
-	query           []float32
-	candidateIDs    []uint32
-	candidates      [][]float32
-	expectedID      uint32
-	expectedBits    uint32
+	query          []float32
+	candidateIDs   []uint32
+	candidates     [][]float32
+	expectedID     uint32
+	expectedBits   uint32
 }
 
 func (this *SiftMetadataSearch) Init(commandLineParser *misc.CommandLineParser) {
@@ -66,10 +68,17 @@ func (this *SiftMetadataSearch) Init(commandLineParser *misc.CommandLineParser) 
 	this.candidateIDs = make([]uint32, 0, this.candidateLimit)
 	this.candidates = make([][]float32, 0, this.candidateLimit)
 
+	metadataPath := os.Getenv("UPIMULATOR_METADATA_CSV")
+	if metadataPath == "" {
+		panic(errors.New("UPIMULATOR_METADATA_CSV is not set"))
+	}
+	uploadDays, err := readSiftUploadDays(metadataPath, len(base))
+	if err != nil {
+		panic(err)
+	}
 	for id, vector := range base {
-		// Synthetic metadata matches the functional-simulator experiment:
-		// vector ID i has upload date 2000-01-01 + i days.
-		if id >= this.minimumDay {
+		// Scan original IDs in order, using the date from the shared CSV.
+		if uploadDays[id] >= this.minimumDay {
 			this.candidateIDs = append(this.candidateIDs, uint32(id))
 			this.candidates = append(this.candidates, vector)
 			if len(this.candidates) == this.candidateLimit {
@@ -216,4 +225,38 @@ func readSiftFvecs(path string) ([][]float32, error) {
 		vectors[row] = vector
 	}
 	return vectors, nil
+}
+
+// readSiftUploadDays returns days indexed by original database ID.
+func readSiftUploadDays(path string, vectorCount int) ([]int, error) {
+	const metadataCount = 10000
+	if vectorCount != metadataCount {
+		return nil, errors.New("shared metadata requires 10000 SIFT-small base vectors")
+	}
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+	rows, err := csv.NewReader(file).ReadAll()
+	if err != nil {
+		return nil, fmt.Errorf("read metadata %s: %w", path, err)
+	}
+	if len(rows) != metadataCount+1 || len(rows[0]) != 2 ||
+		rows[0][0] != "base_id" || rows[0][1] != "day_from_2000" {
+		return nil, errors.New("metadata requires base_id,day_from_2000 header and 10000 records")
+	}
+	days := make([]int, metadataCount)
+	seenDays := make([]bool, metadataCount)
+	for id, row := range rows[1:] {
+		baseID, idErr := strconv.Atoi(row[0])
+		day, dayErr := strconv.Atoi(row[1])
+		if idErr != nil || dayErr != nil || baseID != id ||
+			day < 0 || day >= metadataCount || seenDays[day] {
+			return nil, errors.New("metadata must contain ascending IDs and unique days in 0..9999")
+		}
+		days[id] = day
+		seenDays[day] = true
+	}
+	return days, nil
 }

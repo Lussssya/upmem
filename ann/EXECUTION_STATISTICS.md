@@ -1,0 +1,301 @@
+# ANN execution statistics
+
+These reports instrument the existing exact float32 squared-L2 experiments.
+They do not change metadata, selection order, candidate limits, DPU kernels,
+UPMEM SDK, or simulator instruction/memory models. The shared metadata remains
+`ann/metadata/upload_dates.csv`, generated with seed 42.
+
+## Run and find results
+
+From the repository root:
+
+```bash
+make -C ann/metadata_dpu_search test
+make -C ann/metadata_dpu_search run ARGS="--query-id 0 --min-date 2027-05-01 --k 5 --stats-file build/example.csv"
+ann/metadata_upimulator_search/test_cycle_level.sh /home/vboxuser/pim/upimulator/golang/uPIMulator
+```
+
+For a separate cycle-level run after installation:
+
+```bash
+cd /home/vboxuser/pim/upimulator/golang/uPIMulator
+./run_sift_metadata_search.sh --query-id 42 --min-date 2027-05-17 --candidates 1
+./run_sift_metadata_search.sh --query-id 42 --min-date 2027-05-17 --candidates 2
+```
+
+The functional binary prints its report and writes CSV with columns
+`metric,value,unit,source`. Its default destination is
+`ann/metadata_dpu_search/build/functional_statistics.csv`; `--stats-file` selects
+another path. The test suite saves five distinct `build/statistics_*.csv` files.
+The numeric values in the CSV use six decimal places. Context includes dataset
+path/shape, query, filter date, mapping path/seed, eligible/searched counts, K,
+DPU/tasklet counts, backend, compiler version, and correctness status.
+
+Every cycle-level run creates a unique UTC-stamped directory under the installed
+simulator's `results/sift_metadata_search/`. The runner prints its exact path.
+It retains `result.json`, `host_timings.json`, `verification.json`, `log.txt`,
+`options.txt`, simulator/verifier stdout logs, actual output bytes, generated
+input byte streams, mapping CSV, and available args/value files. A subsequent
+run reuses the simulator's working `bin/` directory but leaves these archives
+intact. The existing integration supports sequential runs, not concurrent runs
+that share that working directory.
+
+JSON records all requested context, selected original IDs, CPU/DPU result bits,
+metadata SHA-256, simulator revision and source hashes, simulator options, raw
+counters, units, source functions, meanings, and clock domains. Missing values
+are JSON `null` and console `N/A`. An explicit recorded zero remains zero.
+
+## Native host measurement scopes
+
+`Statistics::elapsed()` in `metadata_dpu_search/src/statistics.cpp` uses
+`std::chrono::steady_clock` and converts elapsed durations to milliseconds.
+`host.cpp::run()` marks dataset, metadata, filtering, packing, CPU search,
+verification and total scopes. `run_dpu()` marks allocation/load, transfers,
+synchronous launch and release scopes. The exact boundaries are listed below.
+Every phase is host elapsed wall time, including time when the process is not
+scheduled. In particular, `dpu_launch_execution` is the wall time of the SDK
+functional simulator's synchronous API call; it is not physical DPU performance.
+
+Filtering still scans the same `UploadMetadata` records in the same order.
+`filter_by_minimum_date()` now selects IDs; the original packing loop moved to
+`pack_candidate_vectors()`. That is the only split needed to time these steps
+separately. `UploadMetadata` and `FilteredCandidates` are retained.
+
+`process_cpu_ms()` uses `std::clock` deltas and `CLOCKS_PER_SEC`: current-process
+CPU milliseconds, all threads, excluding child processes. It can exceed elapsed
+wall time when multiple threads run. `total_execution` covers entry to `run()`
+through verification and DPU release. It includes instrumentation/bookkeeping,
+but excludes option parsing, reporting, program startup, and final container
+and host-object destruction. Phase sums need not equal total time.
+
+`HardwareCycles` attempts Linux `perf_event_open(PERF_COUNT_HW_CPU_CYCLES)` for
+the calling thread, excluding kernel and hypervisor. If accessible, its scope
+surrounds the measured pipeline plus counter/timing bookkeeping, and is narrower
+in thread coverage than process CPU time. It rejects multiplexed/unscheduled
+counts rather than scaling them. It never converts wall time to cycles.
+In this VM, `/proc/sys/kernel/perf_event_paranoid` is 4, `perf stat -e cycles --
+true` failed, and the direct syscall returned `Permission denied`. Reports
+therefore show `host_cpu_cycles=N/A` with that reason. Permissions were not changed.
+
+`measure_command.py` measures actual host subprocesses for Go build, DPU build,
+the uPIMulator process, and independent Python verification. It uses
+`time.perf_counter_ns()` around `subprocess.run()` for wall milliseconds and
+`resource.getrusage(RUSAGE_CHILDREN)` deltas for user/system CPU milliseconds.
+CPU usage includes the waited child and its waited descendants; wall time
+includes spawning/waiting, while the timing wrapper's own startup and report
+writing are excluded. Commands and working directories are recorded. These are
+separate command scopes, not an end-to-end runner timer or kernel timings.
+The simulator-process scope includes Go data preparation and CPU reference,
+assembly/link, simulated execution, validation and log generation. The Python
+scope includes dataset/metadata loading and independent verification. The
+wrapper does not collect hardware CPU cycles and explicitly reports N/A.
+
+## Simulated counter semantics
+
+All raw counters come directly from `bin/sift_metadata_search/log.txt` for DPU
+`[0_0_0]`. `report_statistics.py::read_counters()` parses the log;
+`summarize_counters()` attaches units/source semantics and computes issued IPC.
+It does not instrument or modify the simulator core. The source paths in the
+table below are relative to its `src/simulator/dpu/` directory.
+
+`Logic_num_instructions` counts scheduling/pipeline insertion, not retirement:
+non-DMA instructions execute at this point, while DMA execution/completion is
+later. IPC is this issued count divided by `Logic_logic_cycle`, never divided
+by host time or memory cycles. The current core exports no retirement counter
+or DMA-request counter. Row-buffer reads are split memory commands, not DMA
+request counts.
+
+`Dpu.Cycle()` in `src/simulator/dpu/dpu.go` advances logic once and invokes the
+memory controller according to the existing frequency-ratio loop. Configured
+frequencies come from `options.txt`; their MHz units are defined in `src/main.go`.
+The defaults are logic=350 and memory=2400. The current loop converts each
+per-call ratio difference to an integer; these runs advance memory six times
+per logic cycle. Both raw counters are retained without changing that model
+or converting either count to physical time.
+
+Scheduler breakdowns count calls to `ThreadScheduler.Schedule()`, which can
+be skipped under backpressure. They are not a complete universal busy/stall
+partition. `active_tasklets_*` samples RUNNABLE states after scheduling (or
+records zero for backpressure), not active-computation utilization. Cycle-rule
+extra delays can overlap other work and must not be added to elapsed cycles.
+FR/FCFS labels count specific open-row selection paths, not every DRAM command.
+
+`RowBuffer.ServiceBusQ()` counts completed READ/WRITE commands and their sizes.
+`MemoryScheduler.PopulateMemoryCommands()` splits DMA requests at the configured
+minimum access granularity (8 bytes here) and row boundaries. Read bytes are
+requested data bytes, not full-row activation traffic. Direct host initialization
+via `MemoryController.Read/Write()` bypasses these counter increments. Row
+activation/precharge counters are separate; uncounted flush activity must not
+be inferred from them. No physical DRAM bus-byte counter is exported.
+
+Counters are created lazily by `misc.StatFactory.Increment()`. An absent write
+or backpressure counter is displayed as unavailable, even when it may simply
+never have been incremented. It is not silently inferred to be zero.
+
+## Payload accounting
+
+Functional payload sizes come from the C++ transfer buffers and structure
+sizes: configuration 8 bytes, query 512 bytes, candidates `count * 512`, IDs
+`count * 8` (uint64 transport), output 48 bytes including unused result slots.
+They exclude DPU executable loading and SDK/runtime traffic. The functional
+backend exposes no simulated MRAM read counter in this report.
+
+Cycle-level useful payload uses `host.go`'s layout: configuration 4 bytes,
+query 512 bytes, useful candidates `searched * 512`, useful IDs `searched * 4`.
+The existing adapter always transfers two vector slots and two ID slots, even
+for one searched candidate. Thus actual padded MRAM input is 1544 bytes and
+configuration+MRAM input is 1548 bytes. Output is 8 bytes. These transport sizes
+are checked against generated byte-stream line counts (one decimal byte per
+line), not text-file byte sizes. They exclude program and runtime initialization.
+The report distinguishes useful logical payload, padded transport and separately
+measured row-buffer traffic; these quantities must not be summed.
+
+## Interpretation and review order
+
+The recorded examples below are single observations in a VM, without pinning,
+warmups or statistical repetitions. Host scheduling, caching, compilation caches,
+background load and instrumentation affect them. Small phase timings can be
+close to measurement overhead. CPU time, wall time, logic cycles, memory cycles,
+summed delay cycles and scheduler samples have different scopes/units. Functional
+and cycle-level examples also use different candidate counts and K. They cannot
+establish an end-to-end physical speedup, and no speedup is calculated.
+
+For a student review: start with C++ `run()`, `run_dpu()`, the filter/packing
+split, then `Statistics::elapsed/report` and `HardwareCycles`. In Python, read
+`measure_command.py::main()`, the decoder's optional JSON-writing block,
+`read_counters()`, `summarize_counters()`, and `report_statistics.py::main()`.
+The report helpers use only the standard library.
+
+Tests check metadata invariants, all five functional cases against the existing
+independent SIFT/CSV reference, CSV scope/payload fields, missing-vs-zero counter
+semantics, IPC domain selection, both actual cycle-level JSON artifacts,
+bit-exact CPU/DPU agreement, positive raw cycles/instructions, preserved raw
+logs, the ten-case float diagnostic, and the five-case installed XOR unit test.
+
+## Recorded functional example (2026-12-19)
+
+SIFT-small: 10000 base vectors, 100 queries, 128 float32 dimensions;
+query 0, minimum date 2027-05-01, eligible/searched=18, K=5, one DPU/tasklet,
+shared seed 42. Correctness: PASS. These are functional-simulator host times.
+
+Source CSV: `metadata_dpu_search/build/statistics_restrictive_filter.csv`.
+
+| Metric | Recorded value | Unit | Exact source/scope |
+|---|---|---|---|
+| `dataset_loading` | 44.835706 | ms wall | texmex::read_fvecs base and query files, shape/range checks |
+| `metadata_loading` | 0.679062 | ms wall | generate_upload_metadata shared CSV read and validation |
+| `metadata_filtering` | 0.006773 | ms wall | parse_date and filter_by_minimum_date ID selection |
+| `candidate_vector_packing` | 0.006122 | ms wall | pack_candidate_vectors copies base rows into contiguous storage |
+| `cpu_exact_search` | 0.005826 | ms wall | cpu_exact_search squared L2, sort, top-K truncation |
+| `dpu_allocation_and_load` | 2.521781 | ms wall | dpu_alloc, count check, dpu_load |
+| `host_to_dpu_transfer` | 2.305528 | ms wall | configuration and query/candidate/ID dpu_copy_to calls |
+| `dpu_launch_execution` | 84.185370 | ms wall | synchronous dpu_launch in SDK functional simulator |
+| `dpu_to_host_transfer` | 0.415515 | ms wall | dpu_copy_from search_output |
+| `dpu_release` | 0.619790 | ms wall | dpu_free |
+| `cpu_result_verification` | 0.000655 | ms wall | compare_results status, count, IDs, order and tolerance |
+| `total_execution` | 135.689903 | ms wall | run entry through verification and DPU release; excludes console/CSV and final container destruction |
+| `process_cpu_time` | 204.458000 | ms CPU | std::clock delta; current process, all threads, excludes child processes |
+| `host_cpu_cycles` | N/A | hardware cycles | perf_event_open: Permission denied |
+| `host_cpu_cycles_status` | perf_event_open: Permission denied | context | perf_event_open probe; no wall-time estimate |
+| `backend` | UPMEM-SDK-functional-simulator | context | backend=simulator; host wall times are not physical DPU timings |
+| `dataset` | /home/vboxuser/pim/upmem-tests/ann/datasets/siftsmall | context | --dataset-dir |
+| `metadata_mapping` | /home/vboxuser/pim/upmem-tests/ann/metadata/upload_dates.csv | context | shared CSV; Python random.Random(42).shuffle |
+| `metadata_seed` | 42 | context | ann/metadata/generate_upload_dates.py |
+| `filter_date` | 2027-05-01 | context | inclusive upload_date >= minimum_date |
+| `compiler` | 13.3.0 | context | C++ __VERSION__ |
+| `base_vectors` | 10000.000000 | vectors | base fvecs row count |
+| `query_vectors` | 100.000000 | vectors | query fvecs row count |
+| `dimensions` | 128.000000 | float32 components | validated fvecs dimensions |
+| `query_id` | 0.000000 | context | --query-id |
+| `eligible_candidates` | 18.000000 | vectors | filter_by_minimum_date |
+| `searched_candidates` | 18.000000 | vectors | search_config.candidate_count |
+| `k` | 5.000000 | context | --k |
+| `dpus` | 1 | context | dpu_get_nr_dpus check |
+| `tasklets` | 1 | context | Makefile NR_TASKLETS=1 |
+| `config_bytes` | 8.000000 | bytes | sizeof(search_config_t) |
+| `query_bytes` | 512.000000 | bytes | 128 float32 values |
+| `candidate_vector_bytes` | 9216.000000 | bytes | packed candidate float count * sizeof(float) |
+| `original_id_bytes` | 144.000000 | bytes | one uint64 transport ID per candidate |
+| `host_to_dpu_bytes` | 9880.000000 | bytes | configuration + query + candidate vectors + IDs; excludes program/runtime transfers |
+| `dpu_to_host_bytes` | 48.000000 | bytes | sizeof(search_output_t), including unused result slots |
+| `correctness` | PASS | context | compare_results independent CPU reference |
+
+## Recorded cycle-level examples (2026-12-19)
+
+Both runs use query 42, minimum date 2027-05-17, two eligible vectors,
+K=1, one DPU/tasklet, shared seed 42, the same SIFT-small dataset and dimensions.
+Both passed with exactly matching CPU/DPU float32 result bits.
+
+| Run | Searched IDs | Winning ID | Squared L2 |
+|---|---|---|---|
+| 1 candidate(s) | [2383] | 2383 | 346803.0 |
+| 2 candidate(s) | [2383, 7573] | 7573 | 153624.0 |
+
+All raw keys below have DPU identity `[0_0_0]` between the component name
+and suffix; for example `Logic[0_0_0]_logic_cycle`. Sources are relative to
+the installed simulator `src/simulator/dpu/`.
+
+| Counter | One candidate | Two candidates | Unit/domain | Source function and definition |
+|---|---:|---:|---|---|
+| `Logic_logic_cycle` | 383420 | 773278 | cycles; DPU logic | `logic/logic.go:Logic.Cycle`: One increment per logic Cycle call; includes SDK/runtime execution |
+| `Logic_num_instructions` | 34786 | 70194 | issued instructions; DPU logic | `logic/logic.go:Logic.ServiceThreadScheduler`: Increment after scheduling/pipeline insertion; DMA completion is later; not retirement |
+| `ThreadScheduler_breakdown_run` | 34786 | 70194 | scheduling calls; DPU logic | `logic/thread_scheduler.go:ThreadScheduler.Schedule`: A runnable thread was selected |
+| `ThreadScheduler_breakdown_dma` | 760 | 1130 | scheduling calls; DPU logic | `logic/thread_scheduler.go:ThreadScheduler.Schedule`: No issue; at least one issue-age-eligible thread was BLOCKed |
+| `ThreadScheduler_breakdown_etc` | 347874 | 701954 | scheduling calls; DPU logic | `logic/thread_scheduler.go:ThreadScheduler.Schedule`: No issue and no such blocked thread; includes revolver delay and idle states |
+| `Logic_backpressure` | N/A | N/A | cycles; DPU logic | `logic/logic.go:Logic.ServiceThreadScheduler`: Pipeline/cycle-rule/wait-queue admission failed; scheduler not called |
+| `Logic_active_tasklets_0` | 808 | 1189 | samples; DPU logic | `logic/logic.go:Logic.ServiceThreadScheduler`: Zero RUNNABLE threads after scheduling, or backpressure |
+| `Logic_active_tasklets_1` | 382612 | 772089 | samples; DPU logic | `logic/logic.go:Logic.ServiceThreadScheduler`: One RUNNABLE thread after scheduling; not busy-cycle utilization |
+| `CycleRule_cycle_rule` | 11806 | 23815 | summed extra delay cycles; DPU logic | `logic/cycle_rule.go:CycleRule.ServiceInputQ`: Sum of CalculateExtraCycles register-bank delays; not additive elapsed time |
+| `MemoryController_memory_cycle` | 2300520 | 4639668 | cycles; memory controller | `dram/memory_controller.go:MemoryController.Cycle`: One increment per memory-controller Cycle call |
+| `MemoryScheduler_num_fr` | 48 | 48 | selections; memory controller | `dram/memory_scheduler.go:MemoryScheduler.ReorderFr`: Open-row match selected from non-head reorder-buffer position |
+| `MemoryScheduler_num_fcfs` | 78 | 141 | selections; memory controller | `dram/memory_scheduler.go:MemoryScheduler.ReorderFr`: Open-row match selected from head; not every memory command |
+| `RowBuffer_num_reads` | 129 | 193 | read commands; memory controller | `dram/row_buffer.go:RowBuffer.ServiceBusQ`: Completed row-buffer READ commands, split at min_access_granularity/row boundaries |
+| `RowBuffer_read_bytes` | 1032 | 1544 | bytes; memory controller | `dram/row_buffer.go:RowBuffer.ServiceBusQ`: Sum of completed READ command sizes; not full activated row bytes |
+| `RowBuffer_num_writes` | N/A | N/A | write commands; memory controller | `dram/row_buffer.go:RowBuffer.ServiceBusQ`: Completed row-buffer WRITE commands |
+| `RowBuffer_write_bytes` | N/A | N/A | bytes; memory controller | `dram/row_buffer.go:RowBuffer.ServiceBusQ`: Sum of completed WRITE command sizes |
+| `RowBuffer_num_activations` | 3 | 4 | row activations; memory controller | `dram/row_buffer.go:RowBuffer.ServiceActivationQ`: Activation commands moved to ready queue |
+| `RowBuffer_num_precharges` | 2 | 3 | row precharges; memory controller | `dram/row_buffer.go:RowBuffer.ServicePrechargeQ`: Precharge commands moved to ready queue; excludes uncounted flush work |
+| Issued IPC | 0.090726 | 0.090775 | issued instructions / logic cycle | `Logic_num_instructions / Logic_logic_cycle` |
+| Retired instructions / DMA-request count / host hardware cycles | N/A | N/A | unavailable | No exported retirement/DMA-request counter; wrapper does not measure host cycles |
+
+| Payload field | One candidate | Two candidates | Unit |
+|---|---:|---:|---|
+| `query_bytes` | 512 | 512 | bytes |
+| `useful_candidate_vector_bytes` | 512 | 1024 | bytes |
+| `useful_original_id_bytes` | 4 | 8 | bytes |
+| `configuration_bytes` | 4 | 4 | bytes |
+| `logical_useful_h2d_bytes` | 1032 | 1548 | bytes |
+| `transferred_mram_input_bytes_including_padding` | 1544 | 1544 | bytes |
+| `candidate_vector_slot_bytes_including_padding` | 1024 | 1024 | bytes |
+| `original_id_slot_bytes_including_padding` | 8 | 8 | bytes |
+| `transferred_h2d_bytes_including_padding` | 1548 | 1548 | bytes |
+| `d2h_output_bytes` | 8 | 8 | bytes |
+
+Payload source: `host.go` fixed transport layout and generated byte-stream
+line counts, as defined in Payload accounting above.
+
+| Run | Real host child-command phase | Wall ms | User CPU ms | System CPU ms |
+|---|---|---:|---:|---:|
+| 1 candidate(s) | go_build | 747.219446 | 126.336000 | 150.231000 |
+| 1 candidate(s) | dpu_build | 863.366304 | 461.211000 | 404.275000 |
+| 1 candidate(s) | simulator_process | 13008.372366 | 13602.137000 | 5411.913000 |
+| 1 candidate(s) | python_verification | 199.433851 | 145.427000 | 52.882000 |
+| 2 candidate(s) | go_build | 140.154821 | 92.440000 | 111.960000 |
+| 2 candidate(s) | dpu_build | 863.341609 | 449.295000 | 413.823000 |
+| 2 candidate(s) | simulator_process | 15837.471015 | 14912.556000 | 6538.324000 |
+| 2 candidate(s) | python_verification | 152.882899 | 114.955000 | 35.675000 |
+
+Host phase sources: `measure_command.py::main()`, `time.perf_counter_ns()`
+and `resource.getrusage(RUSAGE_CHILDREN)`, with scopes described above.
+
+Raw archives for these observations:
+
+- `/home/vboxuser/pim/upimulator/golang/uPIMulator/results/sift_metadata_search/20261219T131227Z-q42-c1-HQYOsG`
+- `/home/vboxuser/pim/upimulator/golang/uPIMulator/results/sift_metadata_search/20261219T131242Z-q42-c2-QQV3Uz`
+
+The independent verifier, artifact validators, float diagnostic, XOR unit test
+and both regression suites passed. Existing CMake compiler/ABI-probe and unused-
+variable messages remained nonblocking. Snapshot checks verified unchanged
+metadata CSV, generator/tests, Go selection/arithmetic, both kernels, XOR patch,
+and all existing simulator files except the intentionally updated integration
+runner and decoder. No commits or pushes were made.

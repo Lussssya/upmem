@@ -33,6 +33,9 @@ else
     exit 1
 fi
 
+# Install a byte-for-byte copy of the single shared metadata source.
+cp "${source_dir}/../metadata/upload_dates.csv" "${simulator_root}/sift_upload_dates.csv"
+
 benchmark_dir="${simulator_root}/benchmark/SIFT_METADATA_SEARCH"
 mkdir -p "${benchmark_dir}/dpu"
 cp "${source_dir}/benchmark/CMakeLists.txt" "${benchmark_dir}/CMakeLists.txt"
@@ -41,6 +44,8 @@ cp "${source_dir}/benchmark/dpu/task.c" "${benchmark_dir}/dpu/task.c"
 cp "${source_dir}/host.go" "${simulator_root}/src/assembler/prim/sift_metadata_search.go"
 cp "${source_dir}/run_sift_metadata_search.sh" "${simulator_root}/run_sift_metadata_search.sh"
 cp "${source_dir}/decode_result.py" "${simulator_root}/decode_sift_metadata_search.py"
+cp "${source_dir}/measure_command.py" "${simulator_root}/measure_sift_command.py"
+cp "${source_dir}/report_statistics.py" "${simulator_root}/report_sift_statistics.py"
 float_benchmark_dir="${simulator_root}/benchmark/FLOAT_DIAGNOSTIC"
 mkdir -p "${float_benchmark_dir}/dpu"
 cp "${source_dir}/float_diagnostic/benchmark/CMakeLists.txt" \

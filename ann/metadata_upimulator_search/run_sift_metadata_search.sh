@@ -4,6 +4,7 @@ set -euo pipefail
 root_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 bin_dir="${root_dir}/bin/sift_metadata_search"
 dataset_dir="${SIFT_DATASET_DIR:-${HOME}/pim/upmem-tests/ann/datasets/siftsmall}"
+metadata_file="${root_dir}/sift_upload_dates.csv"
 query_id=42
 minimum_date=2027-05-17
 candidate_limit=2
@@ -53,6 +54,8 @@ for filename in siftsmall_base.fvecs siftsmall_query.fvecs; do
     fi
 done
 
+[[ -f ${metadata_file} ]] || { printf 'ERROR: metadata missing; rerun install.sh\n' >&2; exit 1; }
+
 start_seconds=$(date -u -d '2000-01-01' +%s)
 if ! minimum_seconds=$(date -u -d "${minimum_date}" +%s); then
     printf 'ERROR: invalid minimum date: %s\n' "${minimum_date}" >&2
@@ -74,6 +77,11 @@ if ! command -v dpu-upmem-dpurte-clang >/dev/null; then
 fi
 
 mkdir -p "${bin_dir}" "${root_dir}/build"
+mkdir -p "${root_dir}/results/sift_metadata_search"
+run_dir=$(mktemp -d "${root_dir}/results/sift_metadata_search/$(date -u +%Y%m%dT%H%M%SZ)-q${query_id}-c${candidate_limit}-XXXXXX")
+host_timings="${run_dir}/host_timings.json"
+measure="${root_dir}/measure_sift_command.py"
+printf 'Run artifacts: %s\n' "${run_dir}"
 actual_output="${bin_dir}/actual_output.bin"
 stats_file="${bin_dir}/log.txt"
 rm -f -- "${actual_output}" "${stats_file}"
@@ -82,13 +90,17 @@ printf 'Running cycle-level Go uPIMulator SIFT search\n'
 printf 'query_id=%s min_date=%s minimum_day=%s candidates=%s\n' \
     "${query_id}" "${minimum_date}" "${minimum_day}" "${candidate_limit}"
 
-go -C "${root_dir}" build -o build/uPIMulator ./src
-python3 "${root_dir}/benchmark/build.py" \
+python3 "${measure}" --output "${host_timings}" --phase go_build -- \
+    go -C "${root_dir}" build -o build/uPIMulator ./src
+python3 "${measure}" --output "${host_timings}" --phase dpu_build -- \
+    python3 "${root_dir}/benchmark/build.py" \
     --benchmark SIFT_METADATA_SEARCH --num_dpus 1 --num_tasklets 1
 
 export UPIMULATOR_SIFT_DIR="${dataset_dir}"
+export UPIMULATOR_METADATA_CSV="${metadata_file}"
 export UPIMULATOR_ACTUAL_OUTPUT="${actual_output}"
 set +e
+python3 "${measure}" --output "${host_timings}" --phase simulator_process -- \
 "${root_dir}/build/uPIMulator" \
     --root_dirpath "${root_dir}" \
     --bin_dirpath "${bin_dir}" \
@@ -98,47 +110,44 @@ set +e
     --num_dpus_per_rank 1 \
     --num_tasklets 1 \
     --num_simulation_threads 2 \
-    --data_prep_params "${query_id},${minimum_day},${candidate_limit}"
+    --data_prep_params "${query_id},${minimum_day},${candidate_limit}" \
+    >"${run_dir}/simulator_stdout.log" 2>&1
 simulator_status=$?
 set -e
+cat "${run_dir}/simulator_stdout.log"
 
 decoder_status=1
 if [[ -f ${actual_output} ]]; then
     set +e
+    python3 "${measure}" --output "${host_timings}" --phase python_verification -- \
     python3 "${root_dir}/decode_sift_metadata_search.py" \
+        --result-json "${run_dir}/verification.json" \
         --actual-output "${actual_output}" \
         --dataset-dir "${dataset_dir}" \
+        --metadata-file "${metadata_file}" \
         --query-id "${query_id}" \
         --minimum-day "${minimum_day}" \
-        --candidate-limit "${candidate_limit}"
+        --candidate-limit "${candidate_limit}" >"${run_dir}/verification_stdout.log" 2>&1
     decoder_status=$?
     set -e
+    cat "${run_dir}/verification_stdout.log"
 else
     printf 'ERROR: actual DPU output was not captured\n' >&2
 fi
 
+set +e
+python3 "${root_dir}/report_sift_statistics.py" \
+    --root "${root_dir}" --bin-dir "${bin_dir}" --run-dir "${run_dir}" \
+    --metadata-file "${metadata_file}" \
+    --simulator-status "${simulator_status}" --decoder-status "${decoder_status}"
+report_status=$?
+set -e
 if (( simulator_status != 0 )); then
     printf 'ERROR: uPIMulator exited with status %d.\n' "${simulator_status}" >&2
-    if [[ ! -s ${stats_file} ]]; then
-        printf 'Statistics unavailable: the simulator stopped before log.txt was finalized.\n' >&2
-    fi
     exit "${simulator_status}"
 fi
 if (( decoder_status != 0 )); then
     printf 'ERROR: independent CPU/DPU correctness comparison failed.\n' >&2
     exit "${decoder_status}"
 fi
-[[ -s ${stats_file} ]] || { printf 'ERROR: simulator statistics were not produced\n' >&2; exit 1; }
-
-logic_cycles=$(awk -F': ' '$1 == "Logic[0_0_0]_logic_cycle" { print $2; exit }' "${stats_file}")
-instructions=$(awk -F': ' '$1 == "Logic[0_0_0]_num_instructions" { print $2; exit }' "${stats_file}")
-if [[ -z ${logic_cycles} || -z ${instructions} ]]; then
-    printf 'ERROR: required cycle/instruction statistics are missing\n' >&2
-    exit 1
-fi
-
-printf '\nSimulator statistics (raw counters):\n'
-grep -E '^(ThreadScheduler|Logic|CycleRule|MemoryController|MemoryScheduler|RowBuffer)\[0_0_0\]_' "${stats_file}" || true
-printf '\nSUMMARY: backend=Go-uPIMulator-cycle-level query_id=%s candidates=%s k=1 logic_cycles=%s instructions=%s\n' \
-    "${query_id}" "${candidate_limit}" "${logic_cycles}" "${instructions}"
-printf 'Raw statistics: %s\n' "${stats_file}"
+exit "${report_status}"

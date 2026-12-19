@@ -1,4 +1,5 @@
 #include "metadata.hpp"
+#include "statistics.hpp"
 #include "search_common.h"
 #include "vecs_io.hpp"
 
@@ -24,6 +25,10 @@ extern "C" {
 #define DPU_BINARY "build/dpu_search"
 #endif
 
+#ifndef UPLOAD_METADATA_CSV
+#define UPLOAD_METADATA_CSV "../metadata/upload_dates.csv"
+#endif
+
 namespace {
 
 constexpr const char* simulator_profile = "backend=simulator";
@@ -35,6 +40,7 @@ static_assert(sizeof(search_output_t) == 48U);
 
 struct Options {
     std::filesystem::path dataset_dir{"../datasets/siftsmall"};
+    std::filesystem::path stats_file{std::filesystem::path(DPU_BINARY).parent_path() / "functional_statistics.csv"};
     std::string minimum_date{"2027-05-01"};
     std::size_t query_id{0};
     std::uint32_t k{MAX_K};
@@ -111,7 +117,7 @@ std::size_t parse_nonnegative(const std::string& value, const std::string& optio
 void print_usage(const char* program) {
     std::cout << "Usage: " << program
               << " [--dataset-dir PATH] [--min-date YYYY-MM-DD]"
-                 " [--query-id N] [--k 1..5]\n";
+                 " [--query-id N] [--k 1..5] [--stats-file PATH]\n";
 }
 
 Options parse_options(int argc, char** argv) {
@@ -128,6 +134,8 @@ Options parse_options(int argc, char** argv) {
         const std::string value = argv[++index];
         if (argument == "--dataset-dir") {
             options.dataset_dir = value;
+        } else if (argument == "--stats-file") {
+            options.stats_file = value;
         } else if (argument == "--min-date") {
             options.minimum_date = value;
         } else if (argument == "--query-id") {
@@ -191,7 +199,8 @@ void copy_to_dpu(struct dpu_set_t set,
 
 DpuRun run_dpu(const float* query,
                const FilteredCandidates& candidates,
-               std::uint32_t k) {
+               std::uint32_t k, Statistics& statistics) {
+    auto stage_start = MeasurementClock::now();
     if (candidates.size() > MAX_CANDIDATES ||
         candidates.size() > std::numeric_limits<std::uint32_t>::max()) {
         throw std::runtime_error("filtered candidate count exceeds DPU capacity");
@@ -208,6 +217,8 @@ DpuRun run_dpu(const float* query,
     }
     DpuSet::check(dpu_load(set, DPU_BINARY, nullptr), "load DPU binary");
 
+    statistics.elapsed("dpu_allocation_and_load", stage_start, "dpu_alloc, count check, dpu_load");
+    stage_start = MeasurementClock::now();
     const search_config_t config{
         static_cast<std::uint32_t>(candidates.size()), k};
     copy_to_dpu(set, "search_config", &config, sizeof(config));
@@ -220,15 +231,22 @@ DpuRun run_dpu(const float* query,
         copy_to_dpu(set, "mram_candidate_ids", candidates.original_ids.data(), id_bytes);
     }
 
+    statistics.elapsed("host_to_dpu_transfer", stage_start, "configuration and query/candidate/ID dpu_copy_to calls");
+    stage_start = MeasurementClock::now();
     DpuSet::check(dpu_launch(set, DPU_SYNCHRONOUS), "launch DPU kernel");
 
+    statistics.elapsed("dpu_launch_execution", stage_start, "synchronous dpu_launch in SDK functional simulator");
+    stage_start = MeasurementClock::now();
     search_output_t output{};
     struct dpu_set_t dpu;
     DPU_FOREACH(set, dpu) {
         DpuSet::check(dpu_copy_from(dpu, "search_output", 0, &output, sizeof(output)),
                       "copy search output from DPU");
     }
+    statistics.elapsed("dpu_to_host_transfer", stage_start, "dpu_copy_from search_output");
+    stage_start = MeasurementClock::now();
     dpu_set.release();
+    statistics.elapsed("dpu_release", stage_start, "dpu_free");
 
     return {output,
             sizeof(config) + VECTOR_DIMENSIONS * sizeof(float) + candidate_bytes +
@@ -293,6 +311,11 @@ void print_neighbors(const char* label,
 }
 
 int run(const Options& options) {
+    Statistics statistics;
+    HardwareCycles cycles;
+    const auto total_start = MeasurementClock::now();
+    const double cpu_start = process_cpu_ms();
+    auto stage_start = MeasurementClock::now();
     const auto base =
         texmex::read_fvecs(options.dataset_dir / "siftsmall_base.fvecs");
     const auto queries =
@@ -308,17 +331,62 @@ int run(const Options& options) {
         throw std::runtime_error("query ID is out of range");
     }
 
+    statistics.elapsed("dataset_loading", stage_start, "texmex::read_fvecs base and query files, shape/range checks");
+    stage_start = MeasurementClock::now();
     const auto metadata = generate_upload_metadata(base.rows);
+    statistics.elapsed("metadata_loading", stage_start, "generate_upload_metadata shared CSV read and validation");
+    stage_start = MeasurementClock::now();
     const auto minimum_day = parse_date(options.minimum_date);
-    const auto candidates =
+    auto candidates =
         filter_by_minimum_date(base, metadata, minimum_day);
+    statistics.elapsed("metadata_filtering", stage_start, "parse_date and filter_by_minimum_date ID selection");
+    stage_start = MeasurementClock::now();
+    pack_candidate_vectors(base, candidates);
+    statistics.elapsed("candidate_vector_packing", stage_start, "pack_candidate_vectors copies base rows into contiguous storage");
     const float* query = queries.row(options.query_id);
+    stage_start = MeasurementClock::now();
 
     const auto cpu_results = cpu_exact_search(query, candidates, options.k);
-    const auto dpu_run = run_dpu(query, candidates, options.k);
+    statistics.elapsed("cpu_exact_search", stage_start, "cpu_exact_search squared L2, sort, top-K truncation");
+    const auto dpu_run = run_dpu(query, candidates, options.k, statistics);
+    stage_start = MeasurementClock::now();
 
     std::string comparison_error;
     const bool correct = compare_results(dpu_run.output, cpu_results, comparison_error);
+    statistics.elapsed("cpu_result_verification", stage_start, "compare_results status, count, IDs, order and tolerance");
+    statistics.elapsed("total_execution", total_start, "run entry through verification and DPU release; excludes console/CSV and final container destruction");
+    const double cpu_end = process_cpu_ms();
+    if (cpu_start >= 0 && cpu_end >= cpu_start) {
+        statistics.number("process_cpu_time", cpu_end - cpu_start, "ms CPU", "std::clock delta; current process, all threads, excludes child processes");
+    } else {
+        statistics.add("process_cpu_time", "N/A", "ms CPU", "std::clock unavailable");
+    }
+    const auto cpu_cycles = cycles.finish();
+    statistics.add("host_cpu_cycles", cpu_cycles ? std::to_string(*cpu_cycles) : "N/A", "hardware cycles",
+                   cpu_cycles ? "perf_event_open PERF_COUNT_HW_CPU_CYCLES; calling thread; user mode only" : cycles.reason);
+    statistics.add("host_cpu_cycles_status", cpu_cycles ? "available" : cycles.reason, "", "perf_event_open probe; no wall-time estimate");
+    statistics.add("backend", "UPMEM-SDK-functional-simulator", "", "backend=simulator; host wall times are not physical DPU timings");
+    statistics.add("dataset", std::filesystem::absolute(options.dataset_dir).lexically_normal().string(), "", "--dataset-dir");
+    statistics.add("metadata_mapping", UPLOAD_METADATA_CSV, "", "shared CSV; Python random.Random(42).shuffle");
+    statistics.add("metadata_seed", "42", "", "ann/metadata/generate_upload_dates.py");
+    statistics.add("filter_date", options.minimum_date, "", "inclusive upload_date >= minimum_date");
+    statistics.add("compiler", __VERSION__, "", "C++ __VERSION__");
+    statistics.number("base_vectors", static_cast<double>(base.rows), "vectors", "base fvecs row count");
+    statistics.number("query_vectors", static_cast<double>(queries.rows), "vectors", "query fvecs row count");
+    statistics.number("dimensions", VECTOR_DIMENSIONS, "float32 components", "validated fvecs dimensions");
+    statistics.number("query_id", static_cast<double>(options.query_id), "", "--query-id");
+    statistics.number("eligible_candidates", static_cast<double>(candidates.size()), "vectors", "filter_by_minimum_date");
+    statistics.number("searched_candidates", static_cast<double>(candidates.size()), "vectors", "search_config.candidate_count");
+    statistics.number("k", options.k, "", "--k");
+    statistics.add("dpus", "1", "", "dpu_get_nr_dpus check");
+    statistics.add("tasklets", "1", "", "Makefile NR_TASKLETS=1");
+    statistics.number("config_bytes", sizeof(search_config_t), "bytes", "sizeof(search_config_t)");
+    statistics.number("query_bytes", VECTOR_DIMENSIONS * sizeof(float), "bytes", "128 float32 values");
+    statistics.number("candidate_vector_bytes", static_cast<double>(candidates.vectors.size() * sizeof(float)), "bytes", "packed candidate float count * sizeof(float)");
+    statistics.number("original_id_bytes", static_cast<double>(candidates.original_ids.size() * sizeof(std::uint64_t)), "bytes", "one uint64 transport ID per candidate");
+    statistics.number("host_to_dpu_bytes", static_cast<double>(dpu_run.host_to_dpu_bytes), "bytes", "configuration + query + candidate vectors + IDs; excludes program/runtime transfers");
+    statistics.number("dpu_to_host_bytes", static_cast<double>(dpu_run.dpu_to_host_bytes), "bytes", "sizeof(search_output_t), including unused result slots");
+    statistics.add("correctness", correct ? "PASS" : "FAIL", "", "compare_results independent CPU reference");
 
     std::cout << std::fixed << std::setprecision(4);
     std::cout << "Backend: UPMEM SDK functional simulator (backend=simulator)\n"
@@ -328,9 +396,9 @@ int run(const Options& options) {
               << "Base vectors: " << base.rows << " x " << base.dimensions << "\n"
               << "Query ID: " << options.query_id << "\n"
               << "K: " << options.k << "\n"
-              << "Synthetic metadata: base ID i -> 2000-01-01 + i days\n"
-              << "Synthetic date range: " << format_date(metadata.front().day_from_2000)
-              << " through " << format_date(metadata.back().day_from_2000) << "\n"
+              << "Synthetic metadata: shared seed-42 upload-date permutation\n"
+              << "Synthetic date range: " << format_date(0)
+              << " through " << format_date(static_cast<std::uint32_t>(metadata.size() - 1U)) << "\n"
               << "Filter: upload_date >= " << options.minimum_date << "\n"
               << "Eligible candidates: " << candidates.size() << "\n"
               << "Host-to-DPU bytes: " << dpu_run.host_to_dpu_bytes << "\n"
@@ -341,6 +409,7 @@ int run(const Options& options) {
               << "Distance tolerance: abs <= " << distance_absolute_tolerance
               << " + " << distance_relative_tolerance << " * abs(reference)\n"
               << std::fixed << std::setprecision(4);
+    statistics.report(options.stats_file);
     if (!correct) {
         std::cout << "Correctness: FAIL (" << comparison_error << ")\n";
         return EXIT_FAILURE;

@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import argparse
+import csv
+import json
 import struct
 from pathlib import Path
 
@@ -37,6 +39,23 @@ def read_fvecs(path: Path) -> list[tuple[float, ...]]:
     return vectors
 
 
+def read_upload_days(path: Path, vector_count: int) -> list[int]:
+    if vector_count != 10_000:
+        raise ValueError("shared metadata requires 10000 SIFT-small base vectors")
+    with path.open(encoding="ascii", newline="") as source:
+        reader = csv.reader(source)
+        if next(reader, None) != ["base_id", "day_from_2000"]:
+            raise ValueError("invalid shared metadata CSV header")
+        rows = list(reader)
+    if len(rows) != vector_count or any(len(row) != 2 for row in rows):
+        raise ValueError("metadata requires exactly 10000 ID,day records")
+    ids = [int(row[0]) for row in rows]
+    days = [int(row[1]) for row in rows]
+    if ids != list(range(vector_count)) or sorted(days) != list(range(vector_count)):
+        raise ValueError("metadata must contain ascending IDs and unique days in 0..9999")
+    return days
+
+
 def read_actual_output(path: Path) -> tuple[int, int, float]:
     lines = path.read_text(encoding="utf-8").splitlines()
     if len(lines) != 8:
@@ -63,8 +82,10 @@ def squared_l2(left: tuple[float, ...], right: tuple[float, ...]) -> float:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--result-json", type=Path)
     parser.add_argument("--actual-output", type=Path, required=True)
     parser.add_argument("--dataset-dir", type=Path, required=True)
+    parser.add_argument("--metadata-file", type=Path, required=True)
     parser.add_argument("--query-id", type=int, required=True)
     parser.add_argument("--minimum-day", type=int, required=True)
     parser.add_argument("--candidate-limit", type=int, choices=(1, 2), required=True)
@@ -75,11 +96,13 @@ def main() -> int:
     if not 0 <= args.query_id < len(queries):
         raise ValueError("query ID is out of range")
 
-    candidate_ids = [
+    upload_days = read_upload_days(args.metadata_file, len(base))
+    eligible_ids = [
         vector_id
         for vector_id in range(len(base))
-        if vector_id >= args.minimum_day
-    ][: args.candidate_limit]
+        if upload_days[vector_id] >= args.minimum_day
+    ]
+    candidate_ids = eligible_ids[: args.candidate_limit]
     if not candidate_ids:
         raise ValueError("metadata filter selected no candidates")
 
@@ -106,6 +129,21 @@ def main() -> int:
     )
     print(f"Distance tolerance: {ABS_TOLERANCE} + {REL_TOLERANCE} * abs(reference)")
     print(f"Correctness: {'PASS' if passed else 'FAIL'}")
+    if args.result_json:
+        args.result_json.write_text(json.dumps({
+            "correctness": "PASS" if passed else "FAIL",
+            "dataset": str(args.dataset_dir.resolve()),
+            "base_vectors": len(base), "query_vectors": len(queries),
+            "dimensions": DIMENSIONS, "query_id": args.query_id,
+            "minimum_day": args.minimum_day,
+            "eligible_count": len(eligible_ids),
+            "candidate_limit": args.candidate_limit,
+            "searched_count": len(candidate_ids), "selected_ids": candidate_ids,
+            "k": 1, "dpus": 1, "tasklets": 1,
+            "actual_id": actual_id, "actual_distance": actual_distance,
+            "actual_bits": actual_bits, "expected_id": expected_id,
+            "expected_distance": expected_distance, "expected_bits": expected_bits,
+        }, indent=2) + "\n")
     return 0 if passed else 1
 
 

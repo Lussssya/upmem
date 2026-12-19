@@ -6,6 +6,8 @@ host="${script_dir}/build/metadata_dpu_search"
 dataset="${script_dir}/../datasets/siftsmall"
 sdk="${UPMEM_HOME:-/home/vboxuser/pim/upmem-sdk}"
 
+python3 "${script_dir}/../metadata/test_metadata.py"
+
 export UPMEM_HOME="${sdk}"
 export LD_LIBRARY_PATH="${sdk}/lib${LD_LIBRARY_PATH+:${LD_LIBRARY_PATH}}"
 export UPMEM_PROFILE_BASE=backend=simulator
@@ -17,10 +19,11 @@ run_case() {
 
     echo "===== ${name} ====="
     local output
-    output=$("${host}" --dataset-dir "${dataset}" "$@")
+    output=$("${host}" --dataset-dir "${dataset}" --stats-file "${script_dir}/build/statistics_${name// /_}.csv" "$@")
     echo "${output}"
     grep -q "^Eligible candidates: ${expected_count}$" <<<"${output}"
     grep -q '^Correctness: PASS$' <<<"${output}"
+    python3 "${script_dir}/verify_result.py" --dataset-dir "${dataset}" --stats-file "${script_dir}/build/statistics_${name// /_}.csv" <<<"${output}"
 }
 
 run_case "restrictive filter" 18 --min-date 2027-05-01 --query-id 0 --k 5

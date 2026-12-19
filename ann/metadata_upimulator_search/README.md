@@ -6,9 +6,18 @@ functional-simulator program unchanged.
 
 The prototype uses one DPU, one tasklet, K=1, and one or two real SIFT-small
 candidates. Synthetic metadata is identical to the functional experiment:
-base vector ID `i` has upload date `2000-01-01 + i days`. Eligible IDs are
+the shared seed-42 permutation in `ann/metadata/upload_dates.csv`. Eligible IDs are
 selected in ascending original-ID order after applying `upload_date >=` the
 requested date.
+
+`install.sh` installs an identical copy as `sift_upload_dates.csv` in the
+simulator root. The runner supplies that path to both the Go adapter (through
+`UPIMULATOR_METADATA_CSV`) and Python verifier (through `--metadata-file`).
+Both validate the full 10,000-record permutation and filter by actual dates.
+Rerun installation after regenerating metadata. The default date now selects
+original IDs 2383 and 7573; expected neighbor IDs are computed from the data.
+See the [shared metadata guide](../metadata/README.md) for generation commands,
+examples, validation, and a suggested line-by-line review order.
 
 ## MRAM layout
 
@@ -75,3 +84,15 @@ Run all cycle-level regressions with:
 cd /home/vboxuser/pim/upmem-tests/ann/metadata_upimulator_search
 ./test_cycle_level.sh /home/vboxuser/pim/upimulator/golang/uPIMulator
 ```
+
+## Execution measurements
+
+The runner reports issued instructions and issued IPC, separate logic/memory
+clock domains, scheduler breakdowns, row-buffer traffic and payload sizes.
+It separately measures real host build/simulator/verifier wall and CPU times.
+Each run preserves JSON results, raw logs/options/output/input streams, stdout,
+and the metadata mapping in a unique `results/sift_metadata_search/` directory
+under the installed simulator. Missing counters appear as N/A (JSON null).
+See [execution statistics](../EXECUTION_STATISTICS.md) for every metric's source,
+real examples, limitations and reproduction commands. The regression suite also
+validates these artifacts and runs the installed XOR unit test.
