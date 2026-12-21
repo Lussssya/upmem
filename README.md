@@ -1,9 +1,14 @@
-# Processing-in-Memory Capstone Experiments
+# Processing-in-Memory Capstone
 
-This repository contains experiments for my undergraduate capstone research on
-Processing-in-Memory (PIM). I am using the UPMEM programming model and
-uPIMulator to understand DPU architecture and study how computation, memory
-access, and tasklet-level parallelism affect simulated execution behavior.
+This repository contains the implementation and supporting experiments for my
+undergraduate capstone on Processing-in-Memory (PIM) and heterogeneous CPU–DPU
+execution. The current focus is a modular C workload-distribution engine that
+supports CPU-only, simulated-DPU-only, and hybrid execution through
+runtime-loaded workload plugins, with correctness validation and simulated DPU
+cycle reporting.
+
+Supporting UPMEM and uPIMulator experiments are used to study DPU architecture,
+memory hierarchy, data movement, computation, and tasklet-level parallelism.
 
 ## Repository contents
 
