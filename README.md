@@ -1,96 +1,122 @@
 # Processing-in-Memory Capstone
 
-This repository contains the implementation and supporting experiments for my
-undergraduate capstone on Processing-in-Memory (PIM) and heterogeneous CPU–DPU
-execution. The current focus is a modular C workload-distribution engine that
-supports CPU-only, simulated-DPU-only, and hybrid execution through
-runtime-loaded workload plugins, with correctness validation and simulated DPU
-cycle reporting.
+Research prototype for an undergraduate capstone on **metadata-aware vector similarity search with Processing-in-Memory (PIM)**. The project explores which parts of a filtered nearest-neighbor search can run on UPMEM-style DPUs, how CPU–DPU data movement affects the design, and what instruction, memory, and scheduling costs are visible in simulation.
 
-Supporting UPMEM and uPIMulator experiments are used to study DPU architecture,
-memory hierarchy, data movement, computation, and tasklet-level parallelism.
+The current research baseline is **exact squared-L2 search over metadata-filtered SIFT vectors**. It provides a verified reference for future approximate and parallel implementations; it is **not yet a demonstrated PIM speedup**.
 
-## Repository contents
-
-### UPMEM SDK experiments
-
-The [`upmem/`](upmem/) directory contains C experiments using the regular UPMEM
-host/DPU programming flow:
-
-1. `increment` — transfer one value to a DPU and read the incremented result.
-2. `sum_dpus` — split an array across multiple DPUs and combine partial sums.
-3. `tasklets` — use multiple tasklets, shared partial results, and a barrier.
-4. `cooperative_sum` — overlap host CPU and asynchronous DPU computation.
-5. `mram_sum` — transfer MRAM blocks into WRAM with `mram_read()` before summing.
-
-Each directory contains `host.c`, `dpu.c`, a `Makefile`, and its own README.
-
-```bash
-cd upmem/increment
-make clean
-make
-make run
-```
-
-### uPIMulator experiments
-
-The [`upimulator/`](upimulator/) directory contains controlled, single-DPU
-experiments for studying simulated DPU cycles:
-
-- `increment`
-- `loop_add`
-- `wram_sum`
-- `mram_sum`
-- `tasklet_sum`
-
-It also contains a correctness-focused generic C CPU–DPU distribution engine.
-Runtime-loaded plugins supply the operation, CPU implementation, combination
-semantics, and WRAM/MRAM DPU kernels. Sum, maximum, and count-even are included
-examples:
-
-```bash
-make -C upimulator/engine/c
-upimulator/engine/c/engine \
-  --workload upimulator/engine/c/workloads/sum/plugin.so \
-  --mode hybrid --cpu-share 0.4 \
-  --dpu-memory mram --tasklets 8 \
-  --input upimulator/engine/examples/mixed_values.txt
-```
-
-Run the six-case presentation demo with:
-
-```bash
-UPIMULATOR_ROOT=~/pim/upimulator/golang/uPIMulator \
-  ./upimulator/engine/c/demo.sh
-```
-
-uPIMulator models the host, channel, rank, DPU, tasklet scheduler, instruction
-pipeline, WRAM, MRAM, DMA, and memory controller. These experiments use its
-existing `Logic[0_0_0]_logic_cycle` statistic—not host wall-clock time—and keep
-the important files easy to distinguish:
+## Research workflow
 
 ```text
-run_<experiment>.sh  experiment runner and cycle summary
-task.c               DPU kernel
-host.go              input generation and correctness check
-CMakeLists.txt        benchmark build integration
+SIFT-small vectors + upload-date metadata
+                  |
+             CPU host
+       load data and metadata
+       apply date threshold
+       pack eligible vectors + original IDs
+                  |
+            CPU -> DPU
+       query + candidates + IDs
+                  |
+            DPU (MRAM)
+          MRAM -> WRAM
+       exact float32 squared L2
+         maintain nearest IDs
+                  |
+            DPU -> CPU
+         results + distances
+                  |
+       independent CPU check
+       + execution measurements
 ```
 
-The included installer adds the experiments and portable native-build support
-to the tested uPIMulator revision:
+The CPU evaluates `upload_date >= minimum_date`; the DPU computes distances for the selected vectors. Original dataset IDs are preserved across filtering and packing. The programs are correctness-oriented prototypes, not yet an ANN index: the DPU scans the selected candidates exactly.
+
+## Current experiments
+
+| Component | Purpose | Current scope |
+| --- | --- | --- |
+| [FAISS C++ baseline](ann/faiss_cpp/README.md) | CPU IVF-Flat vs exact search on SIFT-small | IVF baseline and recall evaluation; no metadata filtering |
+| [Shared metadata](ann/metadata/README.md) | Reproducible synthetic upload dates | Seed-42 permutation of 10,000 day values, shared by C++, Go and Python |
+| [UPMEM SDK functional simulator](ann/metadata_dpu_search/README.md) | Verify CPU metadata filtering, DPU exact top-K and CPU/DPU agreement | One DPU, one tasklet, up to 10,000 candidates, K <= 5 |
+| [Go uPIMulator cycle-level integration](ann/metadata_upimulator_search/README.md) | Inspect simulated DPU instruction, scheduling and memory behavior | One DPU, one tasklet, 1–2 searched candidates, K = 1 |
+| [Execution statistics](ann/EXECUTION_STATISTICS.md) | Document measured timings, bytes, simulated counters and their meanings | CSV/JSON reports, retained logs and correctness checks |
+
+The two simulators serve **different purposes**:
+
+- The **UPMEM SDK functional simulator** runs the actual C DPU kernel and checks results. Its host wall-clock times include simulator overhead, and are **not physical DPU execution times**.
+- The **Go uPIMulator cycle-level simulator** produces model-specific logic cycles, issued instructions, scheduler breakdowns and memory-controller/row-buffer counters. Its simulated cycles are **not host CPU cycles or measured hardware latency**.
+
+Neither backend is physical UPMEM hardware. Do not infer end-to-end PIM speedup by comparing host CPU time with simulated DPU cycles.
+
+### Dataset and metadata
+
+The experiments use **SIFT-small**: 10,000 base vectors, 100 queries and 128 float32 dimensions per vector. Dataset binaries are downloaded separately and are not committed; see [dataset setup](ann/datasets/README.md).
+
+Upload dates are currently **synthetic but randomized reproducibly**: `ann/metadata/upload_dates.csv` assigns each original base ID exactly one date from 2000-01-01 through 2027-05-18, using a fixed seed (42). Dates are permuted independently of ID order, so date filtering selects scattered vectors rather than an ID suffix. This preserves controllable filter selectivity, but is **not real-world metadata**.
+
+The code keeps the CSV as the shared authority instead of relying on C++, Go and Python to produce identical random sequences. We plan to evaluate datasets with real metadata separately.
+
+## What we measure
+
+The [statistics guide](ann/EXECUTION_STATISTICS.md) gives exact counter definitions, timing scopes, examples, source functions and reproduction commands.
+
+- **CPU/host:** dataset loading, metadata filtering, vector packing, CPU reference search, transfer API calls, simulator launch, verification and overall wall/CPU time.
+- **Data movement:** query, candidate, ID and result payload bytes, including the cycle-level adapter's fixed-slot padding.
+- **Cycle-level DPU:** logic cycles, **issued** instructions, issued IPC, scheduler breakdowns, memory-domain cycles, row-buffer reads/bytes, row activations and precharges.
+- **Correctness:** exact original IDs and result ordering, with float32 distance checks against independent CPU results.
+
+Important: CPU hardware cycle counters were unavailable in the tested Linux VM because of permissions; the report marks them `N/A` rather than estimating them. Memory-controller cycles and DPU logic cycles are different domains; they should not be added. Current example measurements are single-VM observations, not statistically repeated benchmarks or physical performance claims.
+
+### Floating-point correctness
+
+UPMEM DPUs do not have a native floating-point unit; the current exact-search kernel uses software float32 helpers. During cycle-level validation, we found an XOR logic defect in the tested uPIMulator revision that broke those helpers. The minimal correction and regression tests are preserved in [the uPIMulator integration](ann/metadata_upimulator_search/upimulator_patch/0001-fix-xor-alu.patch), with an installer that checks the pinned simulator revision. This is a **simulator correctness fix**, not a change to the distance algorithm.
+
+## Quick start
+
+The main experiments were developed on Linux with the UPMEM SDK and a local Go uPIMulator checkout. Setup details and tool prerequisites are in each experiment's README.
 
 ```bash
-git clone https://github.com/VIA-Research/uPIMulator.git
-git -C uPIMulator checkout 870d916334e9ff0b190f555f951a9ec3c4257781
-./upimulator/install.sh ./uPIMulator/golang/uPIMulator
+# Download SIFT-small (once)
+cd ann/datasets
+./download_siftsmall.sh
+cd ../..
 
-cd uPIMulator/golang/uPIMulator
-./run_loop_add.sh 100
-./run_wram_sum.sh 128
-./run_mram_sum.sh 128
-./run_tasklet_sum.sh 12
+# Check the version-controlled metadata permutation
+python3 ann/metadata/generate_upload_dates.py --check
+python3 ann/metadata/test_metadata.py
+
+# Build and test the functional-simulator search
+make -C ann/metadata_dpu_search
+make -C ann/metadata_dpu_search test
+make -C ann/metadata_dpu_search run ARGS="--min-date 2027-05-01 --query-id 0 --k 5"
 ```
 
-See [`upimulator/README.md`](upimulator/README.md) for prerequisites, complete
-installation steps, experiment parameters, and all run commands.
+For cycle-level tests, install the pinned uPIMulator revision and this project's integration according to [its setup guide](ann/metadata_upimulator_search/README.md), then run:
 
+```bash
+ann/metadata_upimulator_search/test_cycle_level.sh \
+  /home/vboxuser/pim/upimulator/golang/uPIMulator
+```
+
+The cycle-level scripts use the installed simulator and shared metadata, and archive run outputs as JSON plus raw logs. The `/home/vboxuser/pim/...` path above is the tested VM layout; adjust it for another installation.
+
+## Research roadmap
+
+The following items are **planned, not implemented**:
+
+1. **Scale and validate the cycle-level baseline:** more searched candidates, top-K output and multiple queries; retain independent CPU checks.
+2. **Study tasklet parallelism and memory behavior:** distribute vectors among tasklets, merge local results and evaluate scheduler stalls, DMA and row-buffer effects.
+3. **Vary filter selectivity and placement:** quantify CPU filtering, payload sizes and CPU–DPU work distribution; test realistic metadata.
+4. **Explore approximate search with RaBitQ:** investigate PIMCQG-inspired binary-quantized distance estimation using bitwise/integer DPU operations rather than float32 soft-float, with possible CPU reranking. Measure recall–cost tradeoffs against the exact baseline.
+5. **Compare search strategies:** revisit IVF/other indexing and quantify when offloading is beneficial once transfer, computation and approximation costs are accounted for.
+
+For RaBitQ, a compact binary representation alone is not a complete distance estimator: quantization, query-side processing and correction factors must be implemented and validated. The existing float32 kernel remains the exact reference.
+
+## Other supporting work
+
+This repository also contains earlier, smaller experiments for learning UPMEM architecture and CPU–DPU coordination:
+
+- [`upmem/`](upmem/) — SDK increment, multi-DPU sum, tasklets, cooperative CPU–DPU sum and MRAM-to-WRAM summation.
+- [`upimulator/`](upimulator/) — simulated increment, loops, WRAM/MRAM sum and tasklet benchmarks, plus an earlier plugin-based C CPU-only/DPU-only/hybrid workload-distribution engine. See [its README](upimulator/README.md) for setup and demos.
+
+These experiments provide architectural background; **the metadata-aware ANN experiments in `ann/` are the current capstone focus**.
