@@ -17,15 +17,15 @@ const siftMetadataDimensions = 128
 const siftMetadataMaxCandidates = 2
 
 type SiftMetadataSearch struct {
-	numDpus        int
-	queryID        int
-	minimumDay     int
-	candidateLimit int
-	query          []float32
-	candidateIDs   []uint32
-	candidates     [][]float32
-	expectedID     uint32
-	expectedBits   uint32
+	numDpus          int
+	queryID          int
+	minimumDay       int
+	candidateLimit   int
+	query            []float32
+	candidateIDs     []uint32
+	candidates       [][]float32
+	expectedPosition uint32
+	expectedBits     uint32
 }
 
 func (this *SiftMetadataSearch) Init(commandLineParser *misc.CommandLineParser) {
@@ -78,6 +78,7 @@ func (this *SiftMetadataSearch) Init(commandLineParser *misc.CommandLineParser) 
 	}
 	for id, vector := range base {
 		// Scan original IDs in order, using the date from the shared CSV.
+		// This ascending packing order makes position ties match original-ID ties.
 		if uploadDays[id] >= this.minimumDay {
 			this.candidateIDs = append(this.candidateIDs, uint32(id))
 			this.candidates = append(this.candidates, vector)
@@ -90,7 +91,7 @@ func (this *SiftMetadataSearch) Init(commandLineParser *misc.CommandLineParser) 
 		panic(errors.New("metadata filter selected no candidates"))
 	}
 
-	this.expectedID, this.expectedBits = this.cpuReference()
+	this.expectedPosition, this.expectedBits = this.cpuReference()
 }
 
 func (this *SiftMetadataSearch) InputDpuHost(execution int, dpuID int) map[string]*encoding.ByteStream {
@@ -100,11 +101,12 @@ func (this *SiftMetadataSearch) InputDpuHost(execution int, dpuID int) map[strin
 	}
 }
 
+// Expected output uses packed positions; Python validates/maps the actual DPU output.
 func (this *SiftMetadataSearch) OutputDpuHost(execution int, dpuID int) map[string]*encoding.ByteStream {
 	this.validate(execution, dpuID)
 	result := new(encoding.ByteStream)
 	result.Init()
-	result.Merge(siftMetadataWord32(this.expectedID))
+	result.Merge(siftMetadataWord32(this.expectedPosition))
 	result.Merge(siftMetadataWord32(this.expectedBits))
 	return map[string]*encoding.ByteStream{"search_output": result}
 }
@@ -131,13 +133,6 @@ func (this *SiftMetadataSearch) InputDpuMramHeapPointerName(
 			}
 		}
 	}
-	for candidate := 0; candidate < siftMetadataMaxCandidates; candidate++ {
-		if candidate < len(this.candidateIDs) {
-			input.Merge(siftMetadataWord32(this.candidateIDs[candidate]))
-		} else {
-			input.Merge(siftMetadataWord32(0))
-		}
-	}
 	return 0, input
 }
 
@@ -157,6 +152,7 @@ func (this *SiftMetadataSearch) NumExecutions() int {
 
 func (this *SiftMetadataSearch) cpuReference() (uint32, uint32) {
 	bestID := ^uint32(0)
+	bestPosition := ^uint32(0)
 	bestDistance := math.Float32frombits(0x7f7fffff)
 	for candidate, vector := range this.candidates {
 		distance := float32(0)
@@ -168,9 +164,13 @@ func (this *SiftMetadataSearch) cpuReference() (uint32, uint32) {
 		if distance < bestDistance || (distance == bestDistance && id < bestID) {
 			bestDistance = distance
 			bestID = id
+			bestPosition = uint32(candidate)
 		}
 	}
-	return bestID, math.Float32bits(bestDistance)
+	if bestPosition >= uint32(len(this.candidateIDs)) {
+		panic(errors.New("CPU reference produced an out-of-range packed position"))
+	}
+	return bestPosition, math.Float32bits(bestDistance)
 }
 
 func (this *SiftMetadataSearch) validate(execution int, dpuID int) {

@@ -12,6 +12,8 @@ python3 "${source_dir}/test_statistics.py"
 if ! command -v go >/dev/null; then
     export PATH="${HOME}/.local/go/bin:${PATH}"
 fi
+go -C "${simulator_root}" test ./src/assembler/prim -run '^TestSiftPacked' -count=1
+
 # Retain direct coverage of the installed ALU fix as well as the DPU diagnostic.
 go -C "${simulator_root}" test ./src/simulator/dpu/logic -run '^TestXor$' -count=1
 
@@ -29,5 +31,7 @@ run_ann_case \
     --query-id 42 --min-date 2027-05-17 --candidates 1
 run_ann_case \
     --query-id 42 --min-date 2027-05-17 --candidates 2
+
+python3 "${source_dir}/test_ties.py" "${simulator_root}"
 
 printf 'All cycle-level float and ANN regression tests passed.\n'

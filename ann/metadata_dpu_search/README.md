@@ -26,12 +26,14 @@ validation, examples, loader paths, and a suggested line-by-line review order.
    the requested date.
 3. The host independently computes the exact CPU reference on those candidates.
 4. The host allocates one DPU with `backend=simulator` and transfers the query,
-   filtered vectors, 64-bit transport copies of their original IDs, and an
+   filtered vectors and an
    8-byte configuration structure.
 5. The DPU reads each 512-byte float vector from MRAM into WRAM, computes
    float32 squared L2, and maintains the best K results.
-6. The host retrieves the 48-byte output and compares count, IDs, ranking, and
-   distances against the independent CPU reference.
+6. The DPU returns packed positions and distances in the 48-byte output.
+   The host validates the result count and every position, maps positions through
+   `FilteredCandidates.original_ids`, and compares original IDs/ranking/distances
+   against the independent CPU reference.
 
 The DPU has no hardware floating-point unit. This SDK compiles float operations
 to compiler-rt soft-float routines. The metric remains float32 squared L2; it
@@ -45,13 +47,13 @@ tie ordering and are compared with
 - Query: 128 float32 values in MRAM, read once into a 512-byte WRAM buffer.
 - Candidates: up to 10,000 x 128 float32 values in MRAM, read one vector at a
   time into a second 512-byte WRAM buffer.
-- IDs: one aligned uint64 transport value per candidate in MRAM.
+- Original IDs: retained exclusively in the host mapping; no DPU ID buffer or DMA.
 - Computation: one DPU and one tasklet.
-- Results: up to five original uint32 IDs and float32 distances in WRAM.
+- Results: up to five uint32 packed positions and float32 distances in WRAM.
 
 Every MRAM DMA operation is aligned, 8-byte granular, and at most 512 bytes,
 within the SDK's 8-to-2048-byte DMA requirement. The maximum candidate payload
-is about 5.2 MB, below one DPU's 64 MiB MRAM.
+is 5,120,000 bytes, below one DPU's 64 MiB MRAM.
 
 ## Build and run
 
@@ -90,3 +92,20 @@ to select the output; the default is `build/functional_statistics.csv` next to
 the compiled DPU program. All timings describe the SDK functional simulator on
 the host. See [execution statistics](../EXECUTION_STATISTICS.md) for exact scopes,
 source definitions, real examples, limitations and reproduction commands.
+
+## Packed-position invariant and tests
+
+Metadata records and selected original IDs are ascending. Packing preserves this
+order, so smaller positions correspond to smaller original IDs. The DPU orders
+by `(squared L2, packed position)`, preserving the prior `(squared L2, original ID)`
+ranking, including exact ties. Reordering candidates would require revisiting
+this invariant. The float32 distance loop is unchanged.
+
+Input payload is `8 + 512 + candidate_count * 512` bytes. Output remains 48 bytes.
+`original_id_bytes` in CSV is zero; `host_original_id_mapping_bytes` measures the
+retained host vector storage. `host_position_mapping` measures validation/lookup.
+Console output shows both raw packed positions and mapped original neighbors.
+
+`make test` retains all five SIFT cases and independently validates positions.
+It also runs `--self-test`: actual-DPU equal-distance/top-K tests and host rejection
+of out-of-range positions, sentinel positions and invalid result counts.

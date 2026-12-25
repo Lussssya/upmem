@@ -25,8 +25,7 @@ examples, validation, and a suggested line-by-line review order.
 offset 0:       query, 128 float32 values (512 bytes)
 offset 512:     candidate 0, 128 float32 values (512 bytes)
 offset 1024:    candidate 1, 128 float32 values (512 bytes)
-offset 1536:    two original uint32 IDs (8 bytes)
-total:          1544 bytes
+total:          1536 bytes (query + two padded vector slots; no ID region)
 ```
 
 The DPU reads each vector into WRAM with aligned 512-byte `mram_read` calls.
@@ -96,3 +95,28 @@ under the installed simulator. Missing counters appear as N/A (JSON null).
 See [execution statistics](../EXECUTION_STATISTICS.md) for every metric's source,
 real examples, limitations and reproduction commands. The regression suite also
 validates these artifacts and runs the installed XOR unit test.
+
+## Packed-position output
+
+The eight-byte output is `uint32 position` followed by float32 squared-L2 bits.
+The Go CPU reference still uses original IDs for tie-breaking but emits the
+expected packed position. The Python host verifier decodes the actual DPU
+position, rejects values outside `[0, searched_count)`, then translates using
+its host-only selected-ID array. The Go adapter retains `candidateIDs` only on
+host; it never serializes that array into MRAM.
+
+Packing is ascending by original ID. Thus `(distance, position)` and
+`(distance, original ID)` have identical ranking/ties. Do not reorder packing
+without revisiting this invariant. Float32 arithmetic and limits are unchanged.
+
+The configuration is four bytes; padded MRAM input is 1536 bytes, including an
+unused zero vector slot when searching one candidate. Total transferred input is
+1540 bytes in both cases; useful logical input is `516 + searched_count * 512`.
+ID-related payload fields are zero. Output stays eight bytes. JSON schema 2
+explicitly identifies position semantics and records both positions and IDs.
+
+The regression suite adds Go serialization/tie tests, Python bounds/source checks,
+and an actual-DPU tie run on a temporary copy of SIFT-small. The fixture duplicates
+the second qualifying vector from the first, so equal distances must return
+position zero and the smaller original ID. Original dataset files stay untouched.
+Archived raw input preserves the fixture vectors; the temporary dataset is removed.

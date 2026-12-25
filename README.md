@@ -12,18 +12,22 @@ SIFT-small vectors + upload-date metadata
              CPU host
        load data and metadata
        apply date threshold
-       pack eligible vectors + original IDs
+       pack eligible vectors
+       retain original IDs on host
                   |
             CPU -> DPU
-       query + candidates + IDs
+       query + candidate vectors
                   |
             DPU (MRAM)
           MRAM -> WRAM
        exact float32 squared L2
-         maintain nearest IDs
+       maintain nearest positions
                   |
             DPU -> CPU
-         results + distances
+       packed positions + distances
+                  |
+       host validates positions
+       maps back to original IDs
                   |
        independent CPU check
        + execution measurements
@@ -56,12 +60,32 @@ Upload dates are currently **synthetic but randomized reproducibly**: `ann/metad
 
 The code keeps the CSV as the shared authority instead of relying on C++, Go and Python to produce identical random sequences. We plan to evaluate datasets with real metadata separately.
 
+## Packed-position search results
+
+Both metadata-filtered experiments keep original database IDs exclusively on the
+host. The DPU receives query/candidate vectors and returns packed candidate
+positions with float32 squared-L2 distances. The host bounds-checks positions
+before translating them back into original IDs. Packing is ascending by original
+ID, so `(distance, position)` preserves `(distance, original ID)` ranking and ties.
+
+The functional input payload is `520 + 512*N` bytes for N candidates, with a
+48-byte output. The cycle-level adapter retains its one/two-candidate limit and
+two padded vector slots: 1536 MRAM input bytes plus four configuration bytes,
+with an eight-byte output. Neither kernel has an ID region, ID buffer or ID DMA
+read. Exact distance arithmetic, metadata and the XOR fix are preserved.
+
+Regression tests cover original results, returned positions, invalid bounds,
+serialization and equal-distance tie-breaking. See the experiment READMEs and
+[execution statistics](ann/EXECUTION_STATISTICS.md) for measured before/after
+payloads and simulator counters. Dataset binaries, build products and raw logs
+remain outside Git; run reports are generated locally.
+
 ## What we measure
 
 The [statistics guide](ann/EXECUTION_STATISTICS.md) gives exact counter definitions, timing scopes, examples, source functions and reproduction commands.
 
 - **CPU/host:** dataset loading, metadata filtering, vector packing, CPU reference search, transfer API calls, simulator launch, verification and overall wall/CPU time.
-- **Data movement:** query, candidate, ID and result payload bytes, including the cycle-level adapter's fixed-slot padding.
+- **Data movement:** query, candidate and result payload bytes, including the cycle-level adapter's fixed-slot padding. Original-ID transfer is zero; ID mappings remain on the host.
 - **Cycle-level DPU:** logic cycles, **issued** instructions, issued IPC, scheduler breakdowns, memory-domain cycles, row-buffer reads/bytes, row activations and precharges.
 - **Correctness:** exact original IDs and result ordering, with float32 distance checks against independent CPU results.
 

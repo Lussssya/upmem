@@ -32,5 +32,7 @@ run_case "no eligible vectors" 0 --min-date 2027-05-19 --query-id 0 --k 5
 run_case "fewer candidates than K" 2 --min-date 2027-05-17 --query-id 42 --k 5
 run_case "different query" 18 --min-date 2027-05-01 --query-id 99 --k 3
 
+"${host}" --self-test
+
 echo "All metadata-to-DPU search tests passed."
 

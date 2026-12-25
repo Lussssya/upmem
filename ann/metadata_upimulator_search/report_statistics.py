@@ -102,15 +102,15 @@ def main():
     payload = {
         "query_bytes": 128 * 4,
         "useful_candidate_vector_bytes": searched * 128 * 4 if searched is not None else None,
-        "useful_original_id_bytes": searched * 4 if searched is not None else None,
+        "useful_original_id_bytes": 0,
         "configuration_bytes": config_bytes,
-        "logical_useful_h2d_bytes": 4 + 512 + searched * 516 if searched is not None else None,
+        "logical_useful_h2d_bytes": 4 + 512 + searched * 512 if searched is not None else None,
         "transferred_mram_input_bytes_including_padding": mram_bytes,
         "candidate_vector_slot_bytes_including_padding": 2 * 128 * 4,
-        "original_id_slot_bytes_including_padding": 2 * 4,
+        "original_id_slot_bytes_including_padding": 0,
         "transferred_h2d_bytes_including_padding": mram_bytes + config_bytes if mram_bytes is not None and config_bytes is not None else None,
         "d2h_output_bytes": stream_bytes("actual_output.bin"),
-        "source": "host.go InputDpuMramHeapPointerName/InputDpuHost fixed layout; generated input/output byte-stream line counts; excludes executable and runtime initialization",
+        "source": "host.go InputDpuMramHeapPointerName/InputDpuHost fixed query/vector layout; original IDs remain on host; generated input/output byte-stream line counts; excludes executable and runtime initialization",
     }
     provenance = {}
     for relative in ["src/simulator/dpu/dpu.go", "src/simulator/dpu/logic/logic.go",
@@ -120,8 +120,9 @@ def main():
         provenance[relative] = hashlib.sha256((args.root / relative).read_bytes()).hexdigest()
     passed = args.simulator_status == 0 and args.decoder_status == 0 and search.get("correctness") == "PASS"
     result = {
-        "schema_version": 1, "backend": "Go-uPIMulator-cycle-level",
+        "schema_version": 2, "backend": "Go-uPIMulator-cycle-level",
         "correctness": "PASS" if passed else "FAIL", "search": search,
+        "output_semantics": "packed candidate position and float32 squared-L2 bits",
         "filter_date": str(date(2000, 1, 1) + timedelta(days=search["minimum_day"])) if "minimum_day" in search else None,
         "metadata": {"source": str(args.metadata_file.resolve()), "seed": 42,
                      "generation": "Python random.Random(42).shuffle(list(range(10000)))",

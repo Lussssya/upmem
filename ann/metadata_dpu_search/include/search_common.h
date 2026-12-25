@@ -9,7 +9,6 @@
 
 #define SEARCH_STATUS_OK 0U
 #define SEARCH_STATUS_INVALID_CONFIG 1U
-#define SEARCH_STATUS_INVALID_ID 2U
 
 typedef struct {
     uint32_t candidate_count;
@@ -19,7 +18,7 @@ typedef struct {
 typedef struct {
     uint32_t result_count;
     uint32_t status;
-    uint32_t ids[MAX_K];
+    uint32_t positions[MAX_K];  /* Indices into the host-packed candidate array. */
     float distances[MAX_K];
 } search_output_t;
 

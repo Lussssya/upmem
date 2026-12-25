@@ -44,6 +44,7 @@ struct Options {
     std::string minimum_date{"2027-05-01"};
     std::size_t query_id{0};
     std::uint32_t k{MAX_K};
+    bool self_test{false};
 };
 
 struct Neighbor {
@@ -117,7 +118,7 @@ std::size_t parse_nonnegative(const std::string& value, const std::string& optio
 void print_usage(const char* program) {
     std::cout << "Usage: " << program
               << " [--dataset-dir PATH] [--min-date YYYY-MM-DD]"
-                 " [--query-id N] [--k 1..5] [--stats-file PATH]\n";
+                 " [--query-id N] [--k 1..5] [--stats-file PATH] [--self-test]\n";
 }
 
 Options parse_options(int argc, char** argv) {
@@ -127,6 +128,10 @@ Options parse_options(int argc, char** argv) {
         if (argument == "--help" || argument == "-h") {
             print_usage(argv[0]);
             std::exit(EXIT_SUCCESS);
+        }
+        if (argument == "--self-test") {
+            options.self_test = true;
+            continue;
         }
         if (index + 1 >= argc) {
             throw std::runtime_error("missing value for option: " + argument);
@@ -225,13 +230,11 @@ DpuRun run_dpu(const float* query,
     copy_to_dpu(set, "mram_query", query, VECTOR_DIMENSIONS * sizeof(float));
 
     const std::size_t candidate_bytes = candidates.vectors.size() * sizeof(float);
-    const std::size_t id_bytes = candidates.original_ids.size() * sizeof(std::uint64_t);
     if (!candidates.original_ids.empty()) {
         copy_to_dpu(set, "mram_candidates", candidates.vectors.data(), candidate_bytes);
-        copy_to_dpu(set, "mram_candidate_ids", candidates.original_ids.data(), id_bytes);
     }
 
-    statistics.elapsed("host_to_dpu_transfer", stage_start, "configuration and query/candidate/ID dpu_copy_to calls");
+    statistics.elapsed("host_to_dpu_transfer", stage_start, "configuration and query/candidate dpu_copy_to calls; IDs stay on host");
     stage_start = MeasurementClock::now();
     DpuSet::check(dpu_launch(set, DPU_SYNCHRONOUS), "launch DPU kernel");
 
@@ -249,8 +252,7 @@ DpuRun run_dpu(const float* query,
     statistics.elapsed("dpu_release", stage_start, "dpu_free");
 
     return {output,
-            sizeof(config) + VECTOR_DIMENSIONS * sizeof(float) + candidate_bytes +
-                id_bytes,
+            sizeof(config) + VECTOR_DIMENSIONS * sizeof(float) + candidate_bytes,
             sizeof(output)};
 }
 
@@ -260,23 +262,43 @@ bool distances_close(float dpu_distance, float cpu_distance) {
     return std::abs(dpu_distance - cpu_distance) <= tolerance;
 }
 
-bool compare_results(const search_output_t& dpu,
+// The metadata loader and filter preserve ascending original-ID order.
+// Consequently, (distance, packed position) has the same tie order as
+// (distance, original ID). Validate every position before accessing the map.
+std::vector<Neighbor> map_dpu_results(const search_output_t& output,
+                                    const FilteredCandidates& candidates) {
+    if (output.status != SEARCH_STATUS_OK) {
+        throw std::runtime_error("DPU reported status " + std::to_string(output.status));
+    }
+    if (output.result_count > MAX_K || output.result_count > candidates.size()) {
+        throw std::runtime_error("DPU returned an invalid result count");
+    }
+    std::vector<Neighbor> neighbors;
+    neighbors.reserve(output.result_count);
+    for (std::uint32_t rank = 0; rank < output.result_count; ++rank) {
+        const auto position = output.positions[rank];
+        if (position >= candidates.size()) {
+            throw std::runtime_error("DPU returned an out-of-range packed position");
+        }
+        neighbors.push_back({static_cast<std::uint32_t>(candidates.original_ids[position]),
+                             output.distances[rank]});
+    }
+    return neighbors;
+}
+
+bool compare_results(const std::vector<Neighbor>& dpu,
                      const std::vector<Neighbor>& cpu,
                      std::string& error) {
-    if (dpu.status != SEARCH_STATUS_OK) {
-        error = "DPU reported status " + std::to_string(dpu.status);
-        return false;
-    }
-    if (dpu.result_count != cpu.size()) {
+    if (dpu.size() != cpu.size()) {
         error = "result-count mismatch";
         return false;
     }
     for (std::size_t rank = 0; rank < cpu.size(); ++rank) {
-        if (dpu.ids[rank] != cpu[rank].id) {
+        if (dpu[rank].id != cpu[rank].id) {
             error = "neighbor ID/ranking mismatch at rank " + std::to_string(rank);
             return false;
         }
-        if (!distances_close(dpu.distances[rank], cpu[rank].distance)) {
+        if (!distances_close(dpu[rank].distance, cpu[rank].distance)) {
             error = "distance mismatch at rank " + std::to_string(rank);
             return false;
         }
@@ -284,15 +306,11 @@ bool compare_results(const search_output_t& dpu,
     return true;
 }
 
-void print_neighbors(const char* label,
-                     const search_output_t& output) {
-    std::cout << label << '\n';
-    if (output.result_count == 0U) {
-        std::cout << "  (none)\n";
-        return;
-    }
+void print_positions(const search_output_t& output) {
+    std::cout << "DPU packed positions:\n";
+    if (output.result_count == 0U) std::cout << "  (none)\n";
     for (std::uint32_t rank = 0; rank < output.result_count; ++rank) {
-        std::cout << "  rank " << rank + 1U << ": id=" << output.ids[rank]
+        std::cout << "  rank " << rank + 1U << ": position=" << output.positions[rank]
                   << ", squared_l2=" << output.distances[rank] << '\n';
     }
 }
@@ -308,6 +326,54 @@ void print_neighbors(const char* label,
         std::cout << "  rank " << rank + 1U << ": id=" << neighbors[rank].id
                   << ", squared_l2=" << neighbors[rank].distance << '\n';
     }
+}
+
+int run_self_tests() {
+    std::vector<float> query(VECTOR_DIMENSIONS, 0.0F);
+    FilteredCandidates candidates;
+    candidates.dimensions = VECTOR_DIMENSIONS;
+    candidates.original_ids = {7, 29, 73, 901};
+    candidates.vectors.assign(candidates.size() * VECTOR_DIMENSIONS, 0.0F);
+    auto check = [&](std::uint32_t k, const std::vector<std::uint32_t>& expected) {
+        Statistics statistics;
+        const auto output = run_dpu(query.data(), candidates, k, statistics).output;
+        const auto mapped = map_dpu_results(output, candidates);
+        const auto cpu = cpu_exact_search(query.data(), candidates, k);
+        std::string error;
+        if (!compare_results(mapped, cpu, error) || output.result_count != expected.size()) {
+            throw std::runtime_error("tie-test CPU/DPU mismatch: " + error);
+        }
+        for (std::size_t rank = 0; rank < expected.size(); ++rank) {
+            if (output.positions[rank] != expected[rank]) {
+                throw std::runtime_error("tie-test packed-position ranking mismatch");
+            }
+        }
+    };
+    // Equal distances across the top-K boundary must retain smaller positions.
+    check(3, {0, 1, 2});
+    // Two equally near candidates beat position 0; ties still prefer position 1.
+    candidates.vectors[0] = 2.0F;
+    candidates.vectors[VECTOR_DIMENSIONS] = 1.0F;
+    candidates.vectors[2U * VECTOR_DIMENSIONS] = -1.0F;
+    candidates.vectors[3U * VECTOR_DIMENSIONS] = 3.0F;
+    check(2, {1, 2});
+
+    search_output_t invalid{};
+    invalid.result_count = 1;
+    for (const auto position : {static_cast<std::uint32_t>(candidates.size()), UINT32_MAX}) {
+        invalid.positions[0] = position;
+        bool rejected = false;
+        try { (void)map_dpu_results(invalid, candidates); }
+        catch (const std::runtime_error&) { rejected = true; }
+        if (!rejected) throw std::runtime_error("out-of-range position was accepted");
+    }
+    invalid.result_count = MAX_K + 1U;
+    bool rejected = false;
+    try { (void)map_dpu_results(invalid, candidates); }
+    catch (const std::runtime_error&) { rejected = true; }
+    if (!rejected) throw std::runtime_error("out-of-range result count was accepted");
+    std::cout << "Functional packed-position tie and bounds tests: PASS\n";
+    return EXIT_SUCCESS;
 }
 
 int run(const Options& options) {
@@ -351,8 +417,11 @@ int run(const Options& options) {
     const auto dpu_run = run_dpu(query, candidates, options.k, statistics);
     stage_start = MeasurementClock::now();
 
+    const auto dpu_neighbors = map_dpu_results(dpu_run.output, candidates);
+    statistics.elapsed("host_position_mapping", stage_start, "map_dpu_results validates result count and positions, then looks up host original IDs");
+    stage_start = MeasurementClock::now();
     std::string comparison_error;
-    const bool correct = compare_results(dpu_run.output, cpu_results, comparison_error);
+    const bool correct = compare_results(dpu_neighbors, cpu_results, comparison_error);
     statistics.elapsed("cpu_result_verification", stage_start, "compare_results status, count, IDs, order and tolerance");
     statistics.elapsed("total_execution", total_start, "run entry through verification and DPU release; excludes console/CSV and final container destruction");
     const double cpu_end = process_cpu_ms();
@@ -383,8 +452,10 @@ int run(const Options& options) {
     statistics.number("config_bytes", sizeof(search_config_t), "bytes", "sizeof(search_config_t)");
     statistics.number("query_bytes", VECTOR_DIMENSIONS * sizeof(float), "bytes", "128 float32 values");
     statistics.number("candidate_vector_bytes", static_cast<double>(candidates.vectors.size() * sizeof(float)), "bytes", "packed candidate float count * sizeof(float)");
-    statistics.number("original_id_bytes", static_cast<double>(candidates.original_ids.size() * sizeof(std::uint64_t)), "bytes", "one uint64 transport ID per candidate");
-    statistics.number("host_to_dpu_bytes", static_cast<double>(dpu_run.host_to_dpu_bytes), "bytes", "configuration + query + candidate vectors + IDs; excludes program/runtime transfers");
+    statistics.number("original_id_bytes", 0, "bytes", "no original-ID MRAM region or transfer; mapping stays on host");
+    statistics.number("host_original_id_mapping_bytes", static_cast<double>(candidates.original_ids.size() * sizeof(std::uint64_t)), "bytes", "host original_ids vector element storage; excludes container overhead");
+    statistics.add("dpu_output_semantics", "packed candidate positions and distances", "", "search_output_t.positions; host maps positions to original IDs");
+    statistics.number("host_to_dpu_bytes", static_cast<double>(dpu_run.host_to_dpu_bytes), "bytes", "configuration + query + candidate vectors; excludes program/runtime transfers");
     statistics.number("dpu_to_host_bytes", static_cast<double>(dpu_run.dpu_to_host_bytes), "bytes", "sizeof(search_output_t), including unused result slots");
     statistics.add("correctness", correct ? "PASS" : "FAIL", "", "compare_results independent CPU reference");
 
@@ -403,7 +474,8 @@ int run(const Options& options) {
               << "Eligible candidates: " << candidates.size() << "\n"
               << "Host-to-DPU bytes: " << dpu_run.host_to_dpu_bytes << "\n"
               << "DPU-to-host bytes: " << dpu_run.dpu_to_host_bytes << "\n";
-    print_neighbors("DPU neighbors:", dpu_run.output);
+    print_positions(dpu_run.output);
+    print_neighbors("DPU neighbors:", dpu_neighbors);
     print_neighbors("CPU reference neighbors:", cpu_results);
     std::cout << std::scientific << std::setprecision(3)
               << "Distance tolerance: abs <= " << distance_absolute_tolerance
@@ -422,7 +494,8 @@ int run(const Options& options) {
 
 int main(int argc, char** argv) {
     try {
-        return run(parse_options(argc, argv));
+        const auto options = parse_options(argc, argv);
+        return options.self_test ? run_self_tests() : run(options);
     } catch (const std::exception& error) {
         std::cerr << "Error: " << error.what() << '\n';
         return EXIT_FAILURE;

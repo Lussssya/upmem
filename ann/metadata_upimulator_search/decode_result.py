@@ -66,9 +66,15 @@ def read_actual_output(path: Path) -> tuple[int, int, float]:
         if not 0 <= value <= 255:
             raise ValueError(f"invalid output byte: {value}")
         values.append(value)
-    result_id, distance_bits = struct.unpack("<II", bytes(values))
+    result_position, distance_bits = struct.unpack("<II", bytes(values))
     distance = struct.unpack("<f", struct.pack("<I", distance_bits))[0]
-    return result_id, distance_bits, distance
+    return result_position, distance_bits, distance
+
+
+def original_id_for_position(position: int, candidate_ids: list[int]) -> int:
+    if not 0 <= position < len(candidate_ids):
+        raise ValueError(f"DPU packed position {position} is outside [0, {len(candidate_ids)})")
+    return candidate_ids[position]
 
 
 def squared_l2(left: tuple[float, ...], right: tuple[float, ...]) -> float:
@@ -112,19 +118,21 @@ def main() -> int:
     ]
     reference.sort(key=lambda item: (item[0], item[1]))
     expected_distance, expected_id = reference[0]
+    expected_position = candidate_ids.index(expected_id)
     expected_bits = struct.unpack("<I", struct.pack("<f", expected_distance))[0]
 
-    actual_id, actual_bits, actual_distance = read_actual_output(args.actual_output)
+    actual_position, actual_bits, actual_distance = read_actual_output(args.actual_output)
+    actual_id = original_id_for_position(actual_position, candidate_ids)
     tolerance = ABS_TOLERANCE + REL_TOLERANCE * abs(expected_distance)
-    passed = actual_id == expected_id and abs(actual_distance - expected_distance) <= tolerance
+    passed = actual_position == expected_position and actual_id == expected_id and abs(actual_distance - expected_distance) <= tolerance
 
     print(f"Metadata-eligible original IDs: {candidate_ids}")
     print(
-        f"DPU result: id={actual_id} squared_l2={actual_distance:.4f} "
+        f"DPU result: position={actual_position} id={actual_id} squared_l2={actual_distance:.4f} "
         f"bits=0x{actual_bits:08x}"
     )
     print(
-        f"CPU reference: id={expected_id} squared_l2={expected_distance:.4f} "
+        f"CPU reference: position={expected_position} id={expected_id} squared_l2={expected_distance:.4f} "
         f"bits=0x{expected_bits:08x}"
     )
     print(f"Distance tolerance: {ABS_TOLERANCE} + {REL_TOLERANCE} * abs(reference)")
@@ -140,6 +148,8 @@ def main() -> int:
             "candidate_limit": args.candidate_limit,
             "searched_count": len(candidate_ids), "selected_ids": candidate_ids,
             "k": 1, "dpus": 1, "tasklets": 1,
+            "output_semantics": "packed candidate position and float32 squared-L2 bits",
+            "actual_position": actual_position, "expected_position": expected_position,
             "actual_id": actual_id, "actual_distance": actual_distance,
             "actual_bits": actual_bits, "expected_id": expected_id,
             "expected_distance": expected_distance, "expected_bits": expected_bits,

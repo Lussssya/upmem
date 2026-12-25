@@ -8,7 +8,7 @@ import sys
 import unittest
 from pathlib import Path
 
-from decode_result import read_upload_days
+from decode_result import read_upload_days, original_id_for_position
 from report_statistics import summarize_counters
 
 
@@ -31,10 +31,33 @@ class CounterSemanticsTest(unittest.TestCase):
         self.assertEqual(metrics["MemoryController[0_0_0]_memory_cycle"]["clock_domain"], "memory controller")
 
 
+class PackedPositionTest(unittest.TestCase):
+    def test_bounds(self):
+        self.assertEqual(original_id_for_position(1, [2383, 7573]), 7573)
+        for position in [-1, 2, 0xffffffff]:
+            with self.assertRaises(ValueError):
+                original_id_for_position(position, [2383, 7573])
+        with self.assertRaises(ValueError):
+            original_id_for_position(0, [])
+
+    def test_kernels_have_only_vector_dma(self):
+        directory = Path(__file__).resolve().parent
+        for path in [directory / "benchmark/dpu/task.c",
+                     directory.parent / "metadata_dpu_search/dpu/search.c"]:
+            source = path.read_text()
+            for removed in ["mram_candidate_ids", "id_buffer", "IDS_OFFSET"]:
+                self.assertNotIn(removed, source)
+            self.assertEqual(source.count("mram_read("), 2)
+
+
 def verify_run(path):
     result = json.loads(path.read_text())
     assert result["correctness"] == "PASS"
     search = result["search"]
+    assert result["schema_version"] == 2
+    assert 0 <= search["actual_position"] < search["searched_count"]
+    assert search["actual_position"] == search["expected_position"]
+    assert search["selected_ids"][search["actual_position"]] == search["actual_id"]
     assert search["actual_id"] == search["expected_id"]
     assert search["actual_bits"] == search["expected_bits"]
     days = read_upload_days(path.parent / "upload_dates.csv", search["base_vectors"])
@@ -51,9 +74,22 @@ def verify_run(path):
     assert result["retired_instructions"]["value"] is None
     assert result["dma_command_count"]["value"] is None
     payload = result["payload"]
-    assert payload["logical_useful_h2d_bytes"] == 4 + 512 + search["searched_count"] * 516
-    assert payload["transferred_h2d_bytes_including_padding"] == 1548
+    assert payload["logical_useful_h2d_bytes"] == 4 + 512 + search["searched_count"] * 512
+    assert payload["transferred_h2d_bytes_including_padding"] == 1540
     assert payload["d2h_output_bytes"] == 8
+    assert payload["useful_original_id_bytes"] == 0
+    assert payload["original_id_slot_bytes_including_padding"] == 0
+    assert payload["transferred_mram_input_bytes_including_padding"] == 1536
+    dataset = Path(search["dataset"])
+    base = (dataset / "siftsmall_base.fvecs").read_bytes()
+    queries = (dataset / "siftsmall_query.fvecs").read_bytes()
+    def vector(data, i):
+        return data[i * 516 + 4:(i + 1) * 516]
+    expected_input = vector(queries, search["query_id"])
+    expected_input += b"".join(vector(base, i) for i in search["selected_ids"])
+    expected_input += bytes((2 - search["searched_count"]) * 512)
+    actual_input = bytes(int(line) for line in (path.parent / "input_dpu_mram_heap_pointer_name_0_0_0.bin").read_text().splitlines())
+    assert actual_input == expected_input, "MRAM must contain only the original query/vectors and padding"
     for key, metric in result["simulated_counters"].items():
         assert metric["value"] == raw.get(key)
         assert metric["source"] and metric["unit"] and metric["clock_domain"]
