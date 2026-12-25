@@ -96,15 +96,16 @@ def main():
         raise ValueError("negative wall-clock duration")
     if number("total_execution") + 0.001 < sum(number(name) for name in stages):
         raise ValueError("total execution is smaller than its measured stages")
+    output_bytes = 56 if number("pruning_counters") else 48
     checks = {"query_id": query_id, "k": k, "eligible_candidates": count,
               "searched_candidates": count, "config_bytes": 8, "query_bytes": 512,
               "candidate_vector_bytes": count * 512, "original_id_bytes": 0, "host_original_id_mapping_bytes": count * 8,
-              "host_to_dpu_bytes": 520 + count * 512, "dpu_to_host_bytes": 48}
+              "host_to_dpu_bytes": 520 + count * 512, "dpu_to_host_bytes": output_bytes}
     if pipeline:
         size = int(number("batch_size"))
         batches = (count + size - 1) // size
         checks.update({"config_bytes": 8*batches, "host_to_dpu_bytes": 512 + 8*batches + count*512,
-                       "dpu_to_host_bytes": 48*batches, "batch_count": batches,
+                       "dpu_to_host_bytes": output_bytes*batches, "batch_count": batches,
                        "synchronization_count": batches, "dpu_allocation_count": 1, "dpu_program_load_count": 1})
     if any(number(name) != expected for name, expected in checks.items()):
         raise ValueError("statistics context or payload disagrees with independent reference")

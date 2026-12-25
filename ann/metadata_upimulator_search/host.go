@@ -108,6 +108,11 @@ func (this *SiftMetadataSearch) OutputDpuHost(execution int, dpuID int) map[stri
 	result.Init()
 	result.Merge(siftMetadataWord32(this.expectedPosition))
 	result.Merge(siftMetadataWord32(this.expectedBits))
+	if os.Getenv("ANN_PRUNE_COUNTERS") == "1" {
+		pruned, dimensions := this.pruningCounts()
+		result.Merge(siftMetadataWord32(pruned))
+		result.Merge(siftMetadataWord32(dimensions))
+	}
 	return map[string]*encoding.ByteStream{"search_output": result}
 }
 
@@ -259,4 +264,42 @@ func readSiftUploadDays(path string, vectorCount int) ([]int, error) {
 		seenDays[day] = true
 	}
 	return days, nil
+}
+
+// Diagnostic expected counts only. The exact reference above remains unpruned.
+func (this *SiftMetadataSearch) pruningCounts() (uint32, uint32) {
+	interval, err := strconv.Atoi(os.Getenv("ANN_PRUNE_INTERVAL"))
+	if err != nil {
+		panic(err)
+	}
+	switch interval {
+	case 0, 1, 4, 8, 16, 32:
+	default:
+		panic(errors.New("invalid diagnostic pruning interval"))
+	}
+	if interval == 0 {
+		return 0, uint32(len(this.candidates) * siftMetadataDimensions)
+	}
+	best := math.Float32frombits(0x7f7fffff)
+	var pruned, dimensions uint32
+	for candidate, vector := range this.candidates {
+		distance := float32(0)
+		stopped := false
+		for block := 0; block < siftMetadataDimensions; block += interval {
+			for d := block; d < block+interval; d++ {
+				difference := this.query[d] - vector[d]
+				distance += difference * difference
+			}
+			dimensions += uint32(interval)
+			if block+interval < siftMetadataDimensions && candidate > 0 && distance > best {
+				pruned++
+				stopped = true
+				break
+			}
+		}
+		if !stopped && distance < best {
+			best = distance
+		}
+	}
+	return pruned, dimensions
 }

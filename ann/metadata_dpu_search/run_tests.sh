@@ -2,7 +2,7 @@
 set -euo pipefail
 
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
-host="${script_dir}/build/metadata_dpu_search"
+host="${METADATA_SEARCH_HOST:-${script_dir}/build/metadata_dpu_search}"
 dataset="${script_dir}/../datasets/siftsmall"
 sdk="${UPMEM_HOME:-/home/vboxuser/pim/upmem-sdk}"
 

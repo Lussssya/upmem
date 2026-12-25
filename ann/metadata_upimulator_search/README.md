@@ -120,3 +120,13 @@ and an actual-DPU tie run on a temporary copy of SIFT-small. The fixture duplica
 the second qualifying vector from the first, so equal distances must return
 position zero and the smaller original ID. Original dataset files stay untouched.
 Archived raw input preserves the fixture vectors; the temporary dataset is removed.
+
+## Optional squared-L2 early termination
+
+The runner accepts `--prune-interval 0|1|4|8|16|32` and `--prune-counters 0|1`.
+Defaults preserve full-distance execution without instrumentation. These select
+compile-time kernel variants, not a new input layout. The K=1 threshold is valid
+only after a neighbor exists. Strictly greater partial sums stop; ties do not.
+Counter-free output stays eight bytes; diagnostic output is 16 bytes and the
+independent verifier checks the DPU counters as well as the exact original-ID
+result. See [mechanism, measurement scopes and matrix tests](../PRUNING.md).

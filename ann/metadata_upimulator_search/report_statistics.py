@@ -116,12 +116,16 @@ def main():
     for relative in ["src/simulator/dpu/dpu.go", "src/simulator/dpu/logic/logic.go",
                      "src/simulator/dpu/logic/thread_scheduler.go", "src/simulator/dpu/logic/cycle_rule.go",
                      "src/simulator/dpu/dram/memory_controller.go", "src/simulator/dpu/dram/memory_scheduler.go",
-                     "src/simulator/dpu/dram/row_buffer.go", "src/assembler/prim/sift_metadata_search.go"]:
+                     "src/simulator/dpu/dram/row_buffer.go", "src/assembler/prim/sift_metadata_search.go",
+                     "benchmark/SIFT_METADATA_SEARCH/dpu/task.c",
+                     "benchmark/SIFT_METADATA_SEARCH/dpu/pruning_config.h",
+                     "benchmark/SIFT_METADATA_SEARCH/dpu/CMakeLists.txt"]:
         provenance[relative] = hashlib.sha256((args.root / relative).read_bytes()).hexdigest()
     passed = args.simulator_status == 0 and args.decoder_status == 0 and search.get("correctness") == "PASS"
     result = {
         "schema_version": 2, "backend": "Go-uPIMulator-cycle-level",
         "correctness": "PASS" if passed else "FAIL", "search": search,
+        "pruning": search.get("pruning"),
         "output_semantics": "packed candidate position and float32 squared-L2 bits",
         "filter_date": str(date(2000, 1, 1) + timedelta(days=search["minimum_day"])) if "minimum_day" in search else None,
         "metadata": {"source": str(args.metadata_file.resolve()), "seed": 42,
@@ -150,6 +154,7 @@ def main():
         print(f"  {key}: {display(metric['value'])} {metric['unit']} [{metric['clock_domain']}]")
     print(f"  issued_IPC: {display(ipc)} issued instructions / logic cycle")
     print("  retired_instructions: N/A; DMA command count: N/A; host hardware CPU cycles: N/A")
+    print(f"Pruning: {result['pruning']}")
     print("Logical payload and padded transport (separate from row-buffer traffic):")
     for key, value in payload.items():
         if key != "source":

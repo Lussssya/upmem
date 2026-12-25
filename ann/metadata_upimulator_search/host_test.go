@@ -3,6 +3,7 @@ package prim
 import (
 	"encoding/binary"
 	"math"
+	"os"
 	"testing"
 )
 
@@ -33,7 +34,18 @@ func TestSiftPackedPositions(t *testing.T) {
 			}
 		}
 		output := search.OutputDpuHost(0, 0)["search_output"]
-		if output.Size() != 8 {
+		expectedSize := int64(8)
+		if os.Getenv("ANN_PRUNE_COUNTERS") == "1" {
+			expectedSize = 16
+			counts := make([]byte, 8)
+			binary.LittleEndian.PutUint32(counts[4:], uint32(count*128))
+			for i, value := range counts {
+				if output.Get(8+i) != value {
+					t.Fatal("equal-distance diagnostic counts differ")
+				}
+			}
+		}
+		if output.Size() != expectedSize {
 			t.Fatal("output size changed")
 		}
 		for i := 0; i < 4; i++ {

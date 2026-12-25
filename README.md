@@ -109,6 +109,16 @@ simulator wall times establish neither physical speedup nor a measured overlap
 fraction. See [pipeline details](ann/metadata_dpu_search/README.md#optional-asynchronous-cpu-dpu-pipeline)
 and [recorded statistics](ann/EXECUTION_STATISTICS.md).
 
+## Optional partial-distance pruning
+
+Both ANN kernels support compile-time squared-L2 checks every 1, 4, 8, 16 or 32
+dimensions; interval 0 preserves full-distance computation. A candidate stops
+only when its partial sum strictly exceeds a valid local top-K threshold. Ties,
+float32 arithmetic, host ID mappings and pipeline batch-local semantics remain
+exact. Counter-free builds retain existing transfers; separate diagnostic builds
+measure pruned candidates and dimensions evaluated. See [configuration,
+correctness and measured validation](ann/PRUNING.md).
+
 ## What we measure
 
 The [statistics guide](ann/EXECUTION_STATISTICS.md) gives exact counter definitions, timing scopes, examples, source functions and reproduction commands.

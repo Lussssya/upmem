@@ -12,7 +12,7 @@ def main():
     directory = Path(__file__).resolve().parent
     output_dir = directory / "build/pipeline_validation"
     output_dir.mkdir(parents=True, exist_ok=True)
-    host = directory / "build/metadata_dpu_search"
+    host = Path(os.environ.get("METADATA_SEARCH_HOST", str(directory / "build/metadata_dpu_search")))
     dataset = directory.parent / "datasets/siftsmall"
     env = dict(os.environ, UPMEM_HOME=os.environ.get("UPMEM_HOME", "/home/vboxuser/pim/upmem-sdk"), UPMEM_PROFILE_BASE="backend=simulator")
     records = []

@@ -8,13 +8,23 @@ metadata_file="${root_dir}/sift_upload_dates.csv"
 query_id=42
 minimum_date=2027-05-17
 candidate_limit=2
+prune_interval=0
+prune_counters=0
 
 usage() {
-    printf 'Usage: %s [--query-id N] [--min-date YYYY-MM-DD] [--candidates 1|2]\n' "$0"
+    printf 'Usage: %s [--query-id N] [--min-date YYYY-MM-DD] [--candidates 1|2] [--prune-interval 0|1|4|8|16|32] [--prune-counters 0|1]\n' "$0"
 }
 
 while (( $# > 0 )); do
     case "$1" in
+        --prune-interval)
+            prune_interval=${2:-}
+            shift 2
+            ;;
+        --prune-counters)
+            prune_counters=${2:-}
+            shift 2
+            ;;
         --query-id)
             query_id=${2:-}
             shift 2
@@ -38,6 +48,12 @@ while (( $# > 0 )); do
             ;;
     esac
 done
+
+if [[ ! ${prune_interval} =~ ^(0|1|4|8|16|32)$ || ! ${prune_counters} =~ ^(0|1)$ ]]; then
+    printf 'ERROR: invalid pruning interval or counter flag\n' >&2
+    exit 2
+fi
+export ANN_PRUNE_INTERVAL="${prune_interval}" ANN_PRUNE_COUNTERS="${prune_counters}"
 
 if [[ ! ${query_id} =~ ^[0-9]+$ ]]; then
     printf 'ERROR: query ID must be nonnegative\n' >&2
@@ -121,6 +137,7 @@ if [[ -f ${actual_output} ]]; then
     set +e
     python3 "${measure}" --output "${host_timings}" --phase python_verification -- \
     python3 "${root_dir}/decode_sift_metadata_search.py" \
+        --prune-interval "${prune_interval}" --prune-counters "${prune_counters}" \
         --result-json "${run_dir}/verification.json" \
         --actual-output "${actual_output}" \
         --dataset-dir "${dataset_dir}" \

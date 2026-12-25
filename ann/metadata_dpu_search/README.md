@@ -161,3 +161,12 @@ prints final original IDs; it does not present batch-local positions as global o
 cases, invalid capacities, and cross-batch tie tests. Outputs and `summary.json`
 are saved in `build/pipeline_validation/`. The execution statistics guide includes
 real observations and limitations; simulator wall times imply no physical speedup.
+
+## Optional squared-L2 early termination
+
+Use compile-time `PRUNE_INTERVAL=0|1|4|8|16|32` (default 0) and
+`PRUNE_COUNTERS=0|1` (default 0). Enabled variants check a partial sum only after
+each fixed-size block, once K valid neighbors exist. Strictly greater sums stop
+and skip insertion; equality is fully evaluated. Pipeline thresholds are local
+to each batch. Diagnostic builds append counters; performance builds retain the
+48-byte output. See [pruning configuration, correctness and validation](../PRUNING.md).

@@ -36,7 +36,7 @@ constexpr float distance_absolute_tolerance = 1.0e-3F;
 constexpr float distance_relative_tolerance = 1.0e-6F;
 
 static_assert(sizeof(search_config_t) == 8U);
-static_assert(sizeof(search_output_t) == 48U);
+static_assert(sizeof(search_output_t) == 48U + 8U * PRUNE_COUNTERS);
 
 struct Options {
     std::filesystem::path dataset_dir{"../datasets/siftsmall"};
@@ -229,6 +229,19 @@ void copy_to_dpu(struct dpu_set_t set,
     }
 }
 
+void record_pruning(Statistics& statistics, std::uint64_t pruned, std::uint64_t dimensions) {
+    statistics.number("prune_interval", PRUNE_INTERVAL, "dimensions", "compile-time PRUNE_INTERVAL; zero disables pruning");
+    statistics.number("pruning_counters", PRUNE_COUNTERS, "", "compile-time diagnostic build flag; compare performance only with zero");
+#if PRUNE_COUNTERS
+    statistics.number("pruned_candidates", static_cast<double>(pruned), "candidates", "DPU diagnostic counter; partial-distance exits only");
+    statistics.number("dimensions_evaluated", static_cast<double>(dimensions), "dimensions", "DPU diagnostic counter; sequential float32 components evaluated");
+#else
+    (void)pruned; (void)dimensions;
+    statistics.add("pruned_candidates", "N/A", "candidates", "counter instrumentation compiled out");
+    statistics.add("dimensions_evaluated", "N/A", "dimensions", "counter instrumentation compiled out");
+#endif
+}
+
 DpuRun run_dpu(const float* query,
                const FilteredCandidates& candidates,
                std::uint32_t k, Statistics& statistics) {
@@ -278,6 +291,11 @@ DpuRun run_dpu(const float* query,
     dpu_set.release();
     statistics.elapsed("dpu_release", stage_start, "dpu_free");
 
+#if PRUNE_COUNTERS
+    record_pruning(statistics, output.pruned_candidates, output.dimensions_evaluated);
+#else
+    record_pruning(statistics, 0, 0);
+#endif
     return {output,
             sizeof(config) + VECTOR_DIMENSIONS * sizeof(float) + candidate_bytes,
             sizeof(output)};
@@ -373,6 +391,7 @@ PipelineRun run_pipeline(const texmex::Matrix<float>& base,
     double filtering = 0, packing = 0, upload = 0, download = 0;
     double submission = 0, waiting = 0, mapping = 0, merging = 0;
     PipelineRun result;
+    std::uint64_t pruned = 0, dimensions = 0;
     DpuSet dpus;
     dpus.allocate();
     auto set = dpus.get();
@@ -426,6 +445,10 @@ PipelineRun run_pipeline(const texmex::Matrix<float>& base,
         }
         download += milliseconds(start);
         result.output_bytes += sizeof(output);
+#if PRUNE_COUNTERS
+        pruned += output.pruned_candidates;
+        dimensions += output.dimensions_evaluated;
+#endif
         start = MeasurementClock::now();
         const auto local = map_dpu_results(output, current);
         if (local.size() != std::min<std::size_t>(k, current.size())) {
@@ -459,6 +482,7 @@ PipelineRun run_pipeline(const texmex::Matrix<float>& base,
     statistics.add("dpu_allocation_count", "1", "calls", "one pipeline allocation");
     statistics.add("dpu_program_load_count", "1", "calls", "one pipeline load");
     statistics.number("synchronization_count", static_cast<double>(result.batches), "calls", "one explicit dpu_sync per launched batch");
+    record_pruning(statistics, pruned, dimensions);
     return result;
 }
 
@@ -519,6 +543,26 @@ int run_self_tests() {
                 throw std::runtime_error("pipeline cross-batch tie order");
             }
         }
+    }
+    FilteredCandidates fixture;
+    fixture.dimensions = VECTOR_DIMENSIONS;
+    fixture.original_ids = {7, 29};
+    fixture.vectors.assign(2U * VECTOR_DIMENSIONS, 0.0F);
+    fixture.vectors[VECTOR_DIMENSIONS] = 10.0F;
+    for (const auto k : {1U, 5U}) {
+        Statistics statistics;
+        const auto output = run_dpu(query.data(), fixture, k, statistics).output;
+        const auto mapped = map_dpu_results(output, fixture);
+        const auto cpu = cpu_exact_search(query.data(), fixture, k);
+        std::string error;
+        if (!compare_results(mapped, cpu, error)) throw std::runtime_error("pruning fixture: " + error);
+#if PRUNE_COUNTERS
+        const auto expected_pruned = PRUNE_INTERVAL > 0 && k == 1 ? 1U : 0U;
+        const auto expected_dimensions = expected_pruned ? 128U + PRUNE_INTERVAL : 256U;
+        if (output.pruned_candidates != expected_pruned || output.dimensions_evaluated != expected_dimensions) {
+            throw std::runtime_error("pruning fixture counters differ");
+        }
+#endif
     }
     std::cout << "Functional packed-position tie and bounds tests: PASS\n";
     return EXIT_SUCCESS;

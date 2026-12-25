@@ -1,0 +1,15 @@
+#ifndef ANN_PRUNING_CONFIG_H
+#define ANN_PRUNING_CONFIG_H
+#ifndef PRUNE_INTERVAL
+#define PRUNE_INTERVAL 0
+#endif
+#ifndef PRUNE_COUNTERS
+#define PRUNE_COUNTERS 0
+#endif
+#if PRUNE_INTERVAL != 0 && PRUNE_INTERVAL != 1 && PRUNE_INTERVAL != 4 && PRUNE_INTERVAL != 8 && PRUNE_INTERVAL != 16 && PRUNE_INTERVAL != 32
+#error "PRUNE_INTERVAL must be 0, 1, 4, 8, 16 or 32"
+#endif
+#if PRUNE_COUNTERS != 0 && PRUNE_COUNTERS != 1
+#error "PRUNE_COUNTERS must be 0 or 1"
+#endif
+#endif

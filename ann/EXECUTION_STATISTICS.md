@@ -496,3 +496,14 @@ prove a specific amount of simultaneous execution. The simulator shares host
 CPU resources, so no hardware speedup or physical performance claim is made.
 Phase sums exclude unobserved DPU execution time and must not be interpreted as
 a CPU/DPU clock-domain breakdown. Hardware cycle availability is unchanged.
+
+## Optional partial-distance termination
+
+Both experiments now provide interval variants 0, 1, 4, 8, 16 and 32. Interval 0
+preserves the full-distance loop. New reports identify the selected interval and
+whether counters were compiled in. DPU diagnostic counters measure pruned
+candidates and evaluated dimensions; performance variants report these as N/A.
+Diagnostic output grows by eight bytes (SDK 56, Go 16), while counter-free output
+and all input layouts stay unchanged. Do not mix instrumented cycles/times with
+performance comparisons. See [the pruning guide](PRUNING.md) for the correctness
+argument, source/scopes, reproduction commands and measured matrix results.

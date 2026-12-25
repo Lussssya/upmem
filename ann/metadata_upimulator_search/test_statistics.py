@@ -76,7 +76,7 @@ def verify_run(path):
     payload = result["payload"]
     assert payload["logical_useful_h2d_bytes"] == 4 + 512 + search["searched_count"] * 512
     assert payload["transferred_h2d_bytes_including_padding"] == 1540
-    assert payload["d2h_output_bytes"] == 8
+    assert payload["d2h_output_bytes"] == 8 + 8 * int(search.get("pruning", {}).get("instrumented", False))
     assert payload["useful_original_id_bytes"] == 0
     assert payload["original_id_slot_bytes_including_padding"] == 0
     assert payload["transferred_mram_input_bytes_including_padding"] == 1536

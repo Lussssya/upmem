@@ -58,15 +58,15 @@ def read_upload_days(path: Path, vector_count: int) -> list[int]:
 
 def read_actual_output(path: Path) -> tuple[int, int, float]:
     lines = path.read_text(encoding="utf-8").splitlines()
-    if len(lines) != 8:
-        raise ValueError(f"expected exactly 8 output bytes, found {len(lines)}")
+    if len(lines) not in (8, 16):
+        raise ValueError(f"expected 8 performance or 16 diagnostic bytes, found {len(lines)}")
     values: list[int] = []
     for line in lines:
         value = int(line, 10)
         if not 0 <= value <= 255:
             raise ValueError(f"invalid output byte: {value}")
         values.append(value)
-    result_position, distance_bits = struct.unpack("<II", bytes(values))
+    result_position, distance_bits = struct.unpack("<II", bytes(values[:8]))
     distance = struct.unpack("<f", struct.pack("<I", distance_bits))[0]
     return result_position, distance_bits, distance
 
@@ -86,8 +86,32 @@ def squared_l2(left: tuple[float, ...], right: tuple[float, ...]) -> float:
     return distance
 
 
+def diagnostic_counts(query, vectors, interval):
+    if interval == 0:
+        return 0, len(vectors) * DIMENSIONS
+    best = f32(3.4028234663852886e38)
+    pruned, dimensions = 0, 0
+    for candidate, vector in enumerate(vectors):
+        distance = f32(0)
+        stopped = False
+        for block in range(0, DIMENSIONS, interval):
+            for dimension in range(block, block + interval):
+                difference = f32(query[dimension] - vector[dimension])
+                distance = f32(distance + f32(difference * difference))
+            dimensions += interval
+            if block + interval < DIMENSIONS and candidate > 0 and distance > best:
+                pruned += 1
+                stopped = True
+                break
+        if not stopped and distance < best:
+            best = distance
+    return pruned, dimensions
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--prune-interval", type=int, choices=(0,1,4,8,16,32), default=0)
+    parser.add_argument("--prune-counters", type=int, choices=(0,1), default=0)
     parser.add_argument("--result-json", type=Path)
     parser.add_argument("--actual-output", type=Path, required=True)
     parser.add_argument("--dataset-dir", type=Path, required=True)
@@ -121,11 +145,21 @@ def main() -> int:
     expected_position = candidate_ids.index(expected_id)
     expected_bits = struct.unpack("<I", struct.pack("<f", expected_distance))[0]
 
+    output_bytes = bytes(int(line) for line in args.actual_output.read_text().splitlines())
+    if len(output_bytes) != 8 + 8 * args.prune_counters:
+        raise ValueError("output size does not match the selected instrumentation build")
+    pruned, dimensions = None, None
+    if args.prune_counters:
+        pruned, dimensions = struct.unpack_from("<II", output_bytes, 8)
+        expected_counts = diagnostic_counts(queries[args.query_id], [base[i] for i in candidate_ids], args.prune_interval)
+        if (pruned, dimensions) != expected_counts:
+            raise ValueError(f"DPU diagnostic counts {(pruned, dimensions)} != independent counts {expected_counts}")
     actual_position, actual_bits, actual_distance = read_actual_output(args.actual_output)
     actual_id = original_id_for_position(actual_position, candidate_ids)
     tolerance = ABS_TOLERANCE + REL_TOLERANCE * abs(expected_distance)
     passed = actual_position == expected_position and actual_id == expected_id and abs(actual_distance - expected_distance) <= tolerance
 
+    print(f"Pruning interval={args.prune_interval} counters={args.prune_counters} pruned={pruned if pruned is not None else 'N/A'} dimensions={dimensions if dimensions is not None else 'N/A'}")
     print(f"Metadata-eligible original IDs: {candidate_ids}")
     print(
         f"DPU result: position={actual_position} id={actual_id} squared_l2={actual_distance:.4f} "
@@ -139,6 +173,9 @@ def main() -> int:
     print(f"Correctness: {'PASS' if passed else 'FAIL'}")
     if args.result_json:
         args.result_json.write_text(json.dumps({
+            "pruning": {"interval": args.prune_interval, "instrumented": bool(args.prune_counters),
+                        "pruned_candidates": pruned, "dimensions_evaluated": dimensions,
+                        "source": "DPU output diagnostic counters; null when compiled out"},
             "correctness": "PASS" if passed else "FAIL",
             "dataset": str(args.dataset_dir.resolve()),
             "base_vectors": len(base), "query_vectors": len(queries),
