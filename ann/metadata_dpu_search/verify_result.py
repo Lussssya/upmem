@@ -64,18 +64,20 @@ def main():
             raise ValueError(f"DPU original ID/ranking mismatch at rank {rank}")
         if abs(float(actual_distance) - distance) > 1e-3 + 1e-6 * abs(distance):
             raise ValueError(f"DPU distance mismatch at rank {rank}")
-    position_table = output.split("DPU packed positions:\n", 1)[1].split("DPU neighbors:", 1)[0]
-    positions = re.findall(r"rank (\d+): position=(\d+), squared_l2=([0-9.eE+-]+)", position_table)
-    if len(positions) != len(expected):
-        raise ValueError("DPU packed-position result count mismatch")
-    for rank, ((distance, base_id), (actual_rank, position, actual_distance)) in enumerate(zip(expected, positions), 1):
-        position = int(position)
-        if not 0 <= position < len(eligible):
-            raise ValueError("DPU returned an out-of-range packed position")
-        if int(actual_rank) != rank or eligible[position] != base_id:
-            raise ValueError("DPU packed position maps to an incorrect original ID")
-        if abs(float(actual_distance) - distance) > 1e-3 + 1e-6 * abs(distance):
-            raise ValueError("DPU packed-position distance mismatch")
+    pipeline = "execution_mode: asynchronous_pipeline" in output
+    if not pipeline:
+        position_table = output.split("DPU packed positions:\n", 1)[1].split("DPU neighbors:", 1)[0]
+        positions = re.findall(r"rank (\d+): position=(\d+), squared_l2=([0-9.eE+-]+)", position_table)
+        if len(positions) != len(expected):
+            raise ValueError("DPU packed-position result count mismatch")
+        for rank, ((distance, base_id), (actual_rank, position, actual_distance)) in enumerate(zip(expected, positions), 1):
+            position = int(position)
+            if not 0 <= position < len(eligible):
+                raise ValueError("DPU returned an out-of-range packed position")
+            if int(actual_rank) != rank or eligible[position] != base_id:
+                raise ValueError("DPU packed position maps to an incorrect original ID")
+            if abs(float(actual_distance) - distance) > 1e-3 + 1e-6 * abs(distance):
+                raise ValueError("DPU packed-position distance mismatch")
     with args.stats_file.open(newline="") as source:
         records = list(csv.DictReader(source))
     metrics = {row["metric"]: row for row in records}
@@ -87,6 +89,9 @@ def main():
               "candidate_vector_packing", "cpu_exact_search", "dpu_allocation_and_load",
               "host_to_dpu_transfer", "dpu_launch_execution", "dpu_to_host_transfer",
               "cpu_result_verification", "dpu_release", "host_position_mapping"]
+    if pipeline:
+        stages.remove("dpu_launch_execution")
+        stages += ["dpu_launch_submission", "synchronization_wait", "batch_position_mapping", "global_topk_merge"]
     if any(number(name) < 0 for name in stages):
         raise ValueError("negative wall-clock duration")
     if number("total_execution") + 0.001 < sum(number(name) for name in stages):
@@ -95,6 +100,12 @@ def main():
               "searched_candidates": count, "config_bytes": 8, "query_bytes": 512,
               "candidate_vector_bytes": count * 512, "original_id_bytes": 0, "host_original_id_mapping_bytes": count * 8,
               "host_to_dpu_bytes": 520 + count * 512, "dpu_to_host_bytes": 48}
+    if pipeline:
+        size = int(number("batch_size"))
+        batches = (count + size - 1) // size
+        checks.update({"config_bytes": 8*batches, "host_to_dpu_bytes": 512 + 8*batches + count*512,
+                       "dpu_to_host_bytes": 48*batches, "batch_count": batches,
+                       "synchronization_count": batches, "dpu_allocation_count": 1, "dpu_program_load_count": 1})
     if any(number(name) != expected for name, expected in checks.items()):
         raise ValueError("statistics context or payload disagrees with independent reference")
     if metrics["correctness"]["value"] != "PASS":

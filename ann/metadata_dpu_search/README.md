@@ -109,3 +109,55 @@ Console output shows both raw packed positions and mapped original neighbors.
 `make test` retains all five SIFT cases and independently validates positions.
 It also runs `--self-test`: actual-DPU equal-distance/top-K tests and host rejection
 of out-of-range positions, sentinel positions and invalid result counts.
+
+## Optional asynchronous CPU-DPU pipeline
+
+The default remains the synchronous baseline. Opt in with:
+
+```bash
+make run ARGS="--pipeline --batch-size 128 --query-id 17 --min-date 2026-01-01 --k 5 --stats-file build/pipeline.csv"
+```
+
+`--batch-size` is the maximum number of eligible candidates per batch (1..10000;
+default 128). It applies only with `--pipeline`. Metadata is scanned incrementally
+using a cursor. Each batch retains its own ascending original-ID array and packed
+vectors. One DPU is allocated and its program loaded once; the query is copied
+once. For each nonempty batch the host copies configuration/vectors, launches
+`DPU_ASYNCHRONOUS`, and filters/packs the next host batch while execution can
+proceed. `dpu_sync()` completes before reading results or overwriting DPU inputs.
+The current mapping stays alive through retrieval and bounds-checked lookup.
+Exception cleanup also synchronizes an outstanding launch before freeing the DPU.
+
+There are two host batch buffers and one reused DPU input region. Transfers and
+batch DPU executions are serialized; only CPU preparation is scheduled to overlap
+DPU execution. This offers overlap opportunity, not a guarantee of nonzero overlap
+on every run. The installed SDK 2023.1.0 header declares both async launch and
+`dpu_sync`, and the simulator regression suite exercises these APIs directly.
+
+Each batch returns at most K local results. After position-to-ID translation the
+host merges into a bounded global top-K ordered by `(distance, original ID)`.
+An item outside a batch's local top-K cannot enter global top-K because at least
+K items in its own batch already precede it. Ascending ID packing preserves ties
+inside each batch; merging by original ID preserves ties across batches. Neither
+the DPU kernel nor its float32 distance loop changes.
+
+For N eligible candidates and B nonempty batches, cumulative application input is
+`512 + 8*B + 512*N` bytes and output is `48*B` bytes. An empty pipeline loads once,
+transfers only the 512-byte query, and launches no batches. IDs stay on the host.
+Small batches add configuration, launch, synchronization and result-transfer costs.
+
+CSV reports cumulative filtering, packing, input/output transfer, async submission,
+explicit synchronization/wait, per-batch mapping, global merging, batch count and
+bytes. `pipeline_execution` spans allocation through release, excluding the CPU
+reference. `total_execution` also includes dataset/metadata loading and validation.
+Validation independently uses the original full filtering/packing and CPU reference
+AFTER the timed pipeline; its preparation cost is included in `cpu_exact_search`.
+Thus validation still materializes all candidates and host mapping storage, even
+though pipeline preparation itself holds only current/next batches. Pipeline output
+prints final original IDs; it does not present batch-local positions as global ones.
+
+`make test` includes five synchronous and twenty async comparison runs (batch sizes
+1, 7, 128, 10000), independent Python result/byte validation, empty and fewer-than-K
+cases, invalid capacities, and cross-batch tie tests. Outputs and `summary.json`
+are saved in `build/pipeline_validation/`. The execution statistics guide includes
+real observations and limitations; simulator wall times imply no physical speedup.

@@ -398,3 +398,101 @@ preserved raw logs, input/output streams, metadata and timing files:
 - 2 candidate before: `/home/vboxuser/pim/upimulator/golang/uPIMulator/results/sift_metadata_search/20261225T130507Z-q42-c2-hFEOQT/result.json`
 - 2 candidate after: `/home/vboxuser/pim/upimulator/golang/uPIMulator/results/sift_metadata_search/20261225T131040Z-q42-c2-6LuVtw/result.json`
 - Tie fixture: `/home/vboxuser/pim/upimulator/golang/uPIMulator/results/sift_metadata_search/20261225T131054Z-q42-c2-dU5vca/result.json`
+
+## Optional asynchronous functional pipeline (2026-12-25)
+
+Only `ann/metadata_dpu_search` changes in this step. The previous synchronous
+mode is the default; `--pipeline --batch-size N` selects batching, with capacity
+1..10000 (default 128). The DPU kernel and packed-position ABI are unchanged.
+The installed `dpu-pkg-config --modversion dpu` reports **2023.1.0**. Its installed
+`include/dpu/dpu.h` declares `DPU_ASYNCHRONOUS` (returns control after boot) and
+`dpu_sync()` (waits for execution completion). Compilation and actual simulator
+relaunch tests passed using those APIs without SDK changes.
+
+`run_pipeline()` in `src/host.cpp` performs one allocation and program load,
+transfers the query once, scans metadata incrementally, and prepares two host
+batches. After async submission of current, next is filtered/packed using host
+memory only. It synchronizes before reading current output or copying another
+batch into DPU input memory. Current's original-ID array stays alive until
+bounded position lookup completes. Exception cleanup synchronizes a pending
+launch before freeing the DPU. Transfers use ordinary synchronous copies; there
+is one reused DPU input region, not concurrent DMA into active input buffers.
+
+Mapped local top-K results merge by `(distance, original ID)` into global top-K.
+The merge stores at most 2K neighbors before truncation. Any item discarded from
+a local top-K already has at least K predecessors in its own batch and cannot
+enter the global top-K. Ascending original-ID packing makes the unchanged DPU
+position tie order valid in every batch; original IDs resolve cross-batch ties.
+
+### Scopes and cumulative bytes
+
+All new durations use host `std::chrono::steady_clock`, in milliseconds:
+
+| Metric | Source and scope |
+|---|---|
+| `pipeline_execution` | `run_pipeline`, allocation through final release; excludes CPU reference |
+| `metadata_filtering` | Sum of cursor scans selecting next eligible IDs, including final empty scan |
+| `candidate_vector_packing` | Sum of `pack_candidate_vectors` calls for batches |
+| `host_to_dpu_transfer` | Query once, configurations/vectors per batch |
+| `dpu_launch_submission` | Sum of `DPU_ASYNCHRONOUS` call durations; not execution duration |
+| `synchronization_wait` | Sum of explicit `dpu_sync()` calls after preparing next |
+| `dpu_to_host_transfer` | Sum of output reads after synchronization |
+| `batch_position_mapping` | Sum of batch-local result validation and original-ID lookup |
+| `global_topk_merge` | Sum of sort/truncate operations on mapped local results |
+| `dpu_allocation_and_load`, `dpu_release` | One allocation/load and one final release |
+| `total_execution` | Dataset/metadata load, pipeline, CPU reference and verification; reporting excluded |
+
+The pipeline CPU reference is deliberately independent: AFTER pipeline execution,
+full original filtering/packing and `cpu_exact_search()` run again. Their combined
+cost is labeled `cpu_exact_search` for this mode. Thus validation materializes a
+full candidate array; two-batch memory use describes pipeline preparation only,
+not the complete validation process. The pipeline's final `host_position_mapping`
+is zero because mapping is already included in `batch_position_mapping`.
+
+For N candidates and B nonempty launches, input bytes are **512 + 8B + 512N**,
+output bytes are **48B**, and original-ID transfer remains zero. Config bytes are
+cumulative (8B), query bytes are 512, candidate bytes are 512N. The empty case
+allocates/loads once and transfers just the query (512 bytes), with zero launches,
+waits or output bytes. CSV records mode, capacity, batch/synchronization counts,
+allocation/load counts, timings and cumulative bytes. Pipeline console neighbors
+are mapped global IDs, without mislabeling batch-local positions as global ones.
+
+### Reproduction and observed results
+
+```bash
+make -C ann/metadata_dpu_search test
+make -C ann/metadata_dpu_search run ARGS="--pipeline --batch-size 128 --query-id 17 --min-date 2026-01-01 --k 5 --stats-file build/pipeline.csv"
+```
+
+The full test target passes its original five cases, original position/tie/bounds
+checks, cross-batch equal-distance/top-K tests at capacities 1, 2 and 4, and a new
+matrix of five synchronous versus twenty asynchronous runs. Async capacities are
+1, 7, 128, 10000. Filters cover 18, 503, zero and two eligible vectors; K is 5
+(or 3 for query 99). Invalid capacities 0, -1 and 10001 are rejected. Every case
+matches synchronous IDs/ranking/distances and the independent Python SIFT/CSV
+reference. Byte totals and one-time allocation/load counts are also validated.
+No cycle-level simulator files or kernels changed in this step.
+
+Measured single-run observations (total includes validation):
+
+| Query | Filter | Capacity (0 = sync) | Candidates | Batches | Total wall ms | Filter ms | Pack ms | H2D ms | Wait ms | H2D bytes | D2H bytes |
+|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 0 | 2027-05-01 | 0 | 18 | 1 | 81.937835 | 0.007499 | 0.009026 | 1.246983 | N/A | 9736 | 48 |
+| 0 | 2027-05-01 | 1 | 18 | 18.000000 | 502.494821 | 0.028520 | 0.010396 | 10.498604 | 413.201995 | 9872 | 864 |
+| 0 | 2027-05-01 | 7 | 18 | 3.000000 | 85.028079 | 0.133806 | 0.012210 | 2.011014 | 47.407172 | 9752 | 144 |
+| 0 | 2027-05-01 | 128 | 18 | 1.000000 | 86.862394 | 0.014977 | 0.003505 | 0.996129 | 49.718633 | 9736 | 48 |
+| 17 | 2026-01-01 | 0 | 503 | 1 | 1291.435707 | 0.013870 | 0.184514 | 0.936016 | N/A | 258056 | 48 |
+| 17 | 2026-01-01 | 7 | 503 | 72.000000 | 1370.388644 | 0.086047 | 0.163151 | 10.093914 | 1314.681001 | 258624 | 3456 |
+| 17 | 2026-01-01 | 128 | 503 | 4.000000 | 1345.705649 | 0.044082 | 0.356695 | 3.384204 | 1302.412727 | 258080 | 192 |
+| 0 | 2027-05-19 | 7 | 0 | 0.000000 | 37.051745 | 0.235118 | 0.000204 | 0.160898 | 0.000000 | 512 | 0 |
+
+CSV and full console logs for each run plus machine-readable `summary.json` are
+in `ann/metadata_dpu_search/build/pipeline_validation/` (ignored build artifacts).
+The synchronous row has one launch; empty async has none. These observations
+are not averages or physical DPU measurements. Small batches add transfers,
+launches and synchronization; many observed async times are slower than sync.
+CPU preparation is scheduled between launch and wait, but elapsed times do not
+prove a specific amount of simultaneous execution. The simulator shares host
+CPU resources, so no hardware speedup or physical performance claim is made.
+Phase sums exclude unobserved DPU execution time and must not be interpreted as
+a CPU/DPU clock-domain breakdown. Hardware cycle availability is unchanged.

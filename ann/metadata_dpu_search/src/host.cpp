@@ -45,6 +45,8 @@ struct Options {
     std::size_t query_id{0};
     std::uint32_t k{MAX_K};
     bool self_test{false};
+    bool pipeline{false};
+    std::size_t batch_size{128};
 };
 
 struct Neighbor {
@@ -66,6 +68,7 @@ public:
 
     ~DpuSet() {
         if (allocated_) {
+            if (executing_) (void)dpu_sync(set_);
             dpu_free(set_);
         }
     }
@@ -75,8 +78,22 @@ public:
         allocated_ = true;
     }
 
+    void launch_async() {
+        check(dpu_launch(set_, DPU_ASYNCHRONOUS), "launch asynchronous batch");
+        executing_ = true;
+    }
+
+    void synchronize() {
+        if (executing_) {
+            const auto error = dpu_sync(set_);
+            executing_ = false;
+            check(error, "synchronize asynchronous batch");
+        }
+    }
+
     void release() {
         if (allocated_) {
+            synchronize();
             const dpu_error_t error = dpu_free(set_);
             allocated_ = false;
             check(error, "free DPU set");
@@ -96,6 +113,7 @@ public:
 private:
     struct dpu_set_t set_{};
     bool allocated_{false};
+    bool executing_{false};
 };
 
 std::size_t parse_nonnegative(const std::string& value, const std::string& option) {
@@ -118,7 +136,7 @@ std::size_t parse_nonnegative(const std::string& value, const std::string& optio
 void print_usage(const char* program) {
     std::cout << "Usage: " << program
               << " [--dataset-dir PATH] [--min-date YYYY-MM-DD]"
-                 " [--query-id N] [--k 1..5] [--stats-file PATH] [--self-test]\n";
+                 " [--query-id N] [--k 1..5] [--stats-file PATH] [--self-test] [--pipeline] [--batch-size 1..10000]\n";
 }
 
 Options parse_options(int argc, char** argv) {
@@ -128,6 +146,10 @@ Options parse_options(int argc, char** argv) {
         if (argument == "--help" || argument == "-h") {
             print_usage(argv[0]);
             std::exit(EXIT_SUCCESS);
+        }
+        if (argument == "--pipeline") {
+            options.pipeline = true;
+            continue;
         }
         if (argument == "--self-test") {
             options.self_test = true;
@@ -145,6 +167,11 @@ Options parse_options(int argc, char** argv) {
             options.minimum_date = value;
         } else if (argument == "--query-id") {
             options.query_id = parse_nonnegative(value, argument);
+        } else if (argument == "--batch-size") {
+            options.batch_size = parse_nonnegative(value, argument);
+            if (options.batch_size == 0 || options.batch_size > MAX_CANDIDATES) {
+                throw std::runtime_error("--batch-size must be between 1 and 10000");
+            }
         } else if (argument == "--k") {
             const auto parsed = parse_nonnegative(value, argument);
             if (parsed == 0 || parsed > MAX_K) {
@@ -328,6 +355,113 @@ void print_neighbors(const char* label,
     }
 }
 
+struct PipelineRun {
+    std::vector<Neighbor> neighbors;
+    std::size_t searched{}, batches{}, input_bytes{}, output_bytes{};
+};
+
+PipelineRun run_pipeline(const texmex::Matrix<float>& base,
+                         const std::vector<UploadMetadata>& metadata,
+                         const float* query, std::uint32_t minimum_day,
+                         std::size_t batch_size, std::uint32_t k,
+                         Statistics& statistics) {
+    const auto pipeline_start = MeasurementClock::now();
+    auto start = MeasurementClock::now();
+    auto milliseconds = [](MeasurementClock::time_point since) {
+        return std::chrono::duration<double, std::milli>(MeasurementClock::now() - since).count();
+    };
+    double filtering = 0, packing = 0, upload = 0, download = 0;
+    double submission = 0, waiting = 0, mapping = 0, merging = 0;
+    PipelineRun result;
+    DpuSet dpus;
+    dpus.allocate();
+    auto set = dpus.get();
+    std::uint32_t count = 0;
+    DpuSet::check(dpu_get_nr_dpus(set, &count), "query DPU count");
+    if (count != 1) throw std::runtime_error("pipeline requires exactly one DPU");
+    DpuSet::check(dpu_load(set, DPU_BINARY, nullptr), "load pipeline DPU program once");
+    statistics.elapsed("dpu_allocation_and_load", start, "one dpu_alloc and one dpu_load");
+    start = MeasurementClock::now();
+    copy_to_dpu(set, "mram_query", query, VECTOR_DIMENSIONS * sizeof(float));
+    upload += milliseconds(start);
+    result.input_bytes = VECTOR_DIMENSIONS * sizeof(float);
+    std::size_t cursor = 0;
+    auto prepare = [&]() {
+        FilteredCandidates batch;
+        batch.dimensions = base.dimensions;
+        const auto filter_start = MeasurementClock::now();
+        while (cursor < metadata.size() && batch.size() < batch_size) {
+            const auto& record = metadata[cursor++];
+            if (record.base_id >= base.rows) throw std::runtime_error("invalid metadata ID");
+            if (record.day_from_2000 >= minimum_day) batch.original_ids.push_back(record.base_id);
+        }
+        filtering += milliseconds(filter_start);
+        const auto pack_start = MeasurementClock::now();
+        pack_candidate_vectors(base, batch);
+        packing += milliseconds(pack_start);
+        return batch;
+    };
+    auto current = prepare();
+    while (current.size() != 0) {
+        start = MeasurementClock::now();
+        const search_config_t config{static_cast<std::uint32_t>(current.size()), k};
+        const auto vector_bytes = current.vectors.size() * sizeof(float);
+        copy_to_dpu(set, "search_config", &config, sizeof(config));
+        copy_to_dpu(set, "mram_candidates", current.vectors.data(), vector_bytes);
+        upload += milliseconds(start);
+        result.input_bytes += sizeof(config) + vector_bytes;
+        start = MeasurementClock::now();
+        dpus.launch_async();
+        submission += milliseconds(start);
+        // Only host memory is touched here. current's ID map remains alive.
+        auto next = prepare();
+        start = MeasurementClock::now();
+        dpus.synchronize();  // Before output access AND before the next input overwrite.
+        waiting += milliseconds(start);
+        start = MeasurementClock::now();
+        search_output_t output{};
+        struct dpu_set_t dpu;
+        DPU_FOREACH(set, dpu) {
+            DpuSet::check(dpu_copy_from(dpu, "search_output", 0, &output, sizeof(output)), "read batch results");
+        }
+        download += milliseconds(start);
+        result.output_bytes += sizeof(output);
+        start = MeasurementClock::now();
+        const auto local = map_dpu_results(output, current);
+        if (local.size() != std::min<std::size_t>(k, current.size())) {
+            throw std::runtime_error("batch result-count mismatch");
+        }
+        mapping += milliseconds(start);
+        start = MeasurementClock::now();
+        result.neighbors.insert(result.neighbors.end(), local.begin(), local.end());
+        std::sort(result.neighbors.begin(), result.neighbors.end(), [](const Neighbor& a, const Neighbor& b) {
+            return a.distance < b.distance || (a.distance == b.distance && a.id < b.id);
+        });
+        if (result.neighbors.size() > k) result.neighbors.resize(k);
+        merging += milliseconds(start);
+        result.searched += current.size();
+        ++result.batches;
+        current = std::move(next);
+    }
+    start = MeasurementClock::now();
+    dpus.release();
+    statistics.elapsed("dpu_release", start, "dpu_free after final synchronization");
+    statistics.elapsed("pipeline_execution", pipeline_start, "allocation through final merge/release; excludes CPU reference");
+    statistics.number("metadata_filtering", filtering, "ms wall", "cumulative incremental metadata scans");
+    statistics.number("candidate_vector_packing", packing, "ms wall", "cumulative batch vector packing");
+    statistics.number("host_to_dpu_transfer", upload, "ms wall", "query once; config and vectors per nonempty batch");
+    statistics.number("dpu_to_host_transfer", download, "ms wall", "cumulative post-sync result reads");
+    statistics.number("dpu_launch_submission", submission, "ms wall", "cumulative DPU_ASYNCHRONOUS launch calls; not execution duration");
+    statistics.number("synchronization_wait", waiting, "ms wall", "cumulative dpu_sync calls after next-batch preparation");
+    statistics.number("batch_position_mapping", mapping, "ms wall", "bounds-checked lookup through each current batch ID array");
+    statistics.number("global_topk_merge", merging, "ms wall", "cumulative sort/truncate by distance then original ID");
+    statistics.number("batch_count", static_cast<double>(result.batches), "batches", "nonempty asynchronous launches");
+    statistics.add("dpu_allocation_count", "1", "calls", "one pipeline allocation");
+    statistics.add("dpu_program_load_count", "1", "calls", "one pipeline load");
+    statistics.number("synchronization_count", static_cast<double>(result.batches), "calls", "one explicit dpu_sync per launched batch");
+    return result;
+}
+
 int run_self_tests() {
     std::vector<float> query(VECTOR_DIMENSIONS, 0.0F);
     FilteredCandidates candidates;
@@ -372,6 +506,20 @@ int run_self_tests() {
     try { (void)map_dpu_results(invalid, candidates); }
     catch (const std::runtime_error&) { rejected = true; }
     if (!rejected) throw std::runtime_error("out-of-range result count was accepted");
+    // Cross-batch ties: the first three original IDs must win, even when K
+    // exceeds the batch capacity. Also exercise reuse of the loaded DPU.
+    texmex::Matrix<float> base{4, VECTOR_DIMENSIONS, std::vector<float>(4U * VECTOR_DIMENSIONS, 0.0F)};
+    std::vector<UploadMetadata> metadata{{0,0}, {1,0}, {2,0}, {3,0}};
+    for (const std::size_t batch_size : {1U, 2U, 4U}) {
+        Statistics statistics;
+        const auto result = run_pipeline(base, metadata, query.data(), 0, batch_size, 3, statistics);
+        if (result.neighbors.size() != 3 || result.searched != 4) throw std::runtime_error("pipeline tie count");
+        for (std::size_t i = 0; i < 3; ++i) {
+            if (result.neighbors[i].id != i || result.neighbors[i].distance != 0) {
+                throw std::runtime_error("pipeline cross-batch tie order");
+            }
+        }
+    }
     std::cout << "Functional packed-position tie and bounds tests: PASS\n";
     return EXIT_SUCCESS;
 }
@@ -403,22 +551,43 @@ int run(const Options& options) {
     statistics.elapsed("metadata_loading", stage_start, "generate_upload_metadata shared CSV read and validation");
     stage_start = MeasurementClock::now();
     const auto minimum_day = parse_date(options.minimum_date);
-    auto candidates =
-        filter_by_minimum_date(base, metadata, minimum_day);
-    statistics.elapsed("metadata_filtering", stage_start, "parse_date and filter_by_minimum_date ID selection");
-    stage_start = MeasurementClock::now();
-    pack_candidate_vectors(base, candidates);
-    statistics.elapsed("candidate_vector_packing", stage_start, "pack_candidate_vectors copies base rows into contiguous storage");
-    const float* query = queries.row(options.query_id);
-    stage_start = MeasurementClock::now();
-
-    const auto cpu_results = cpu_exact_search(query, candidates, options.k);
-    statistics.elapsed("cpu_exact_search", stage_start, "cpu_exact_search squared L2, sort, top-K truncation");
-    const auto dpu_run = run_dpu(query, candidates, options.k, statistics);
-    stage_start = MeasurementClock::now();
-
-    const auto dpu_neighbors = map_dpu_results(dpu_run.output, candidates);
-    statistics.elapsed("host_position_mapping", stage_start, "map_dpu_results validates result count and positions, then looks up host original IDs");
+    FilteredCandidates candidates;
+    std::vector<Neighbor> cpu_results, dpu_neighbors;
+    DpuRun dpu_run;
+    if (!options.pipeline) {
+        candidates = filter_by_minimum_date(base, metadata, minimum_day);
+        statistics.elapsed("metadata_filtering", stage_start, "parse_date and filter_by_minimum_date ID selection");
+        stage_start = MeasurementClock::now();
+        pack_candidate_vectors(base, candidates);
+        statistics.elapsed("candidate_vector_packing", stage_start, "pack_candidate_vectors");
+        const float* query = queries.row(options.query_id);
+        stage_start = MeasurementClock::now();
+        cpu_results = cpu_exact_search(query, candidates, options.k);
+        statistics.elapsed("cpu_exact_search", stage_start, "CPU squared L2 and sort");
+        dpu_run = run_dpu(query, candidates, options.k, statistics);
+        stage_start = MeasurementClock::now();
+        dpu_neighbors = map_dpu_results(dpu_run.output, candidates);
+    } else {
+        const auto pipeline = run_pipeline(base, metadata, queries.row(options.query_id),
+            minimum_day, options.batch_size, options.k, statistics);
+        dpu_neighbors = pipeline.neighbors;
+        dpu_run.host_to_dpu_bytes = pipeline.input_bytes;
+        dpu_run.dpu_to_host_bytes = pipeline.output_bytes;
+        // Validation deliberately uses the unchanged full synchronous CPU reference.
+        // Its full packing is performed only AFTER the timed pipeline finishes.
+        stage_start = MeasurementClock::now();
+        candidates = filter_by_minimum_date(base, metadata, minimum_day);
+        pack_candidate_vectors(base, candidates);
+        cpu_results = cpu_exact_search(queries.row(options.query_id), candidates, options.k);
+        if (candidates.size() != pipeline.searched) throw std::runtime_error("pipeline candidate-count mismatch");
+        statistics.elapsed("cpu_exact_search", stage_start, "independent full filtering/packing plus CPU exact search; after pipeline");
+        stage_start = MeasurementClock::now();
+    }
+    if (options.pipeline) {
+        statistics.number("host_position_mapping", 0, "ms wall", "no final remapping; per-batch lookup is recorded in batch_position_mapping");
+    } else {
+        statistics.elapsed("host_position_mapping", stage_start, "map_dpu_results validates result count and positions, then looks up host original IDs");
+    }
     stage_start = MeasurementClock::now();
     std::string comparison_error;
     const bool correct = compare_results(dpu_neighbors, cpu_results, comparison_error);
@@ -434,6 +603,8 @@ int run(const Options& options) {
     statistics.add("host_cpu_cycles", cpu_cycles ? std::to_string(*cpu_cycles) : "N/A", "hardware cycles",
                    cpu_cycles ? "perf_event_open PERF_COUNT_HW_CPU_CYCLES; calling thread; user mode only" : cycles.reason);
     statistics.add("host_cpu_cycles_status", cpu_cycles ? "available" : cycles.reason, "", "perf_event_open probe; no wall-time estimate");
+    statistics.add("execution_mode", options.pipeline ? "asynchronous_pipeline" : "synchronous", "", "--pipeline opt-in; synchronous default");
+    statistics.number("batch_size", options.pipeline ? static_cast<double>(options.batch_size) : 0, "candidates", "pipeline batch capacity; zero for synchronous baseline");
     statistics.add("backend", "UPMEM-SDK-functional-simulator", "", "backend=simulator; host wall times are not physical DPU timings");
     statistics.add("dataset", std::filesystem::absolute(options.dataset_dir).lexically_normal().string(), "", "--dataset-dir");
     statistics.add("metadata_mapping", UPLOAD_METADATA_CSV, "", "shared CSV; Python random.Random(42).shuffle");
@@ -449,14 +620,14 @@ int run(const Options& options) {
     statistics.number("k", options.k, "", "--k");
     statistics.add("dpus", "1", "", "dpu_get_nr_dpus check");
     statistics.add("tasklets", "1", "", "Makefile NR_TASKLETS=1");
-    statistics.number("config_bytes", sizeof(search_config_t), "bytes", "sizeof(search_config_t)");
+    statistics.number("config_bytes", options.pipeline ? static_cast<double>(dpu_run.host_to_dpu_bytes - 512 - candidates.size()*512) : sizeof(search_config_t), "bytes", "cumulative configuration bytes; 8 per launch");
     statistics.number("query_bytes", VECTOR_DIMENSIONS * sizeof(float), "bytes", "128 float32 values");
     statistics.number("candidate_vector_bytes", static_cast<double>(candidates.vectors.size() * sizeof(float)), "bytes", "packed candidate float count * sizeof(float)");
     statistics.number("original_id_bytes", 0, "bytes", "no original-ID MRAM region or transfer; mapping stays on host");
     statistics.number("host_original_id_mapping_bytes", static_cast<double>(candidates.original_ids.size() * sizeof(std::uint64_t)), "bytes", "host original_ids vector element storage; excludes container overhead");
     statistics.add("dpu_output_semantics", "packed candidate positions and distances", "", "search_output_t.positions; host maps positions to original IDs");
     statistics.number("host_to_dpu_bytes", static_cast<double>(dpu_run.host_to_dpu_bytes), "bytes", "configuration + query + candidate vectors; excludes program/runtime transfers");
-    statistics.number("dpu_to_host_bytes", static_cast<double>(dpu_run.dpu_to_host_bytes), "bytes", "sizeof(search_output_t), including unused result slots");
+    statistics.number("dpu_to_host_bytes", static_cast<double>(dpu_run.dpu_to_host_bytes), "bytes", "cumulative output bytes; 48 per launch including unused slots");
     statistics.add("correctness", correct ? "PASS" : "FAIL", "", "compare_results independent CPU reference");
 
     std::cout << std::fixed << std::setprecision(4);
@@ -474,7 +645,7 @@ int run(const Options& options) {
               << "Eligible candidates: " << candidates.size() << "\n"
               << "Host-to-DPU bytes: " << dpu_run.host_to_dpu_bytes << "\n"
               << "DPU-to-host bytes: " << dpu_run.dpu_to_host_bytes << "\n";
-    print_positions(dpu_run.output);
+    if (!options.pipeline) print_positions(dpu_run.output);
     print_neighbors("DPU neighbors:", dpu_neighbors);
     print_neighbors("CPU reference neighbors:", cpu_results);
     std::cout << std::scientific << std::setprecision(3)

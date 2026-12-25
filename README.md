@@ -41,7 +41,7 @@ The CPU evaluates `upload_date >= minimum_date`; the DPU computes distances for 
 | --- | --- | --- |
 | [FAISS C++ baseline](ann/faiss_cpp/README.md) | CPU IVF-Flat vs exact search on SIFT-small | IVF baseline and recall evaluation; no metadata filtering |
 | [Shared metadata](ann/metadata/README.md) | Reproducible synthetic upload dates | Seed-42 permutation of 10,000 day values, shared by C++, Go and Python |
-| [UPMEM SDK functional simulator](ann/metadata_dpu_search/README.md) | Verify CPU metadata filtering, DPU exact top-K and CPU/DPU agreement | One DPU, one tasklet, up to 10,000 candidates, K <= 5 |
+| [UPMEM SDK functional simulator](ann/metadata_dpu_search/README.md) | Verify CPU metadata filtering, DPU exact top-K and CPU/DPU agreement | One DPU, one tasklet, up to 10,000 candidates, K <= 5; synchronous baseline or optional async batches |
 | [Go uPIMulator cycle-level integration](ann/metadata_upimulator_search/README.md) | Inspect simulated DPU instruction, scheduling and memory behavior | One DPU, one tasklet, 1–2 searched candidates, K = 1 |
 | [Execution statistics](ann/EXECUTION_STATISTICS.md) | Document measured timings, bytes, simulated counters and their meanings | CSV/JSON reports, retained logs and correctness checks |
 
@@ -79,6 +79,35 @@ serialization and equal-distance tie-breaking. See the experiment READMEs and
 [execution statistics](ann/EXECUTION_STATISTICS.md) for measured before/after
 payloads and simulator counters. Dataset binaries, build products and raw logs
 remain outside Git; run reports are generated locally.
+
+## Optional asynchronous functional-simulator pipeline
+
+The SDK experiment also supports `--pipeline --batch-size N` (1..10000; default
+capacity 128). The synchronous path remains the default. One DPU is allocated
+and loaded once, and the query is transferred once. The CPU incrementally filters
+and packs the next host batch after launching the current batch with
+`DPU_ASYNCHRONOUS`. It calls `dpu_sync()` before reading results or reusing DPU
+input memory. Each batch retains its own host ID map; mapped local top-K results
+merge into global top-K by `(distance, original ID)`.
+
+```bash
+make -C ann/metadata_dpu_search run ARGS="--pipeline --batch-size 128 --query-id 17 --min-date 2026-01-01 --k 5 --stats-file build/pipeline.csv"
+```
+
+This mode is verified with UPMEM SDK **2023.1.0**. It changes only the functional
+host path; the DPU kernel, packed-position ABI and cycle-level uPIMulator mode
+are unchanged. Two host buffers allow preparation to overlap DPU execution;
+transfers and DPU batches remain serialized. Input is `512 + 8*B + 512*N` bytes
+for B nonempty batches and N candidates; output is `48*B` bytes.
+
+Regression tests compare synchronous and async results across multiple capacities,
+restrictive/empty filters, fewer-than-K candidates and cross-batch ties. CSV reports
+include cumulative filtering, packing, transfers, submission, synchronization,
+merging and bytes. Independent full CPU-reference preparation runs after the timed
+pipeline and is included in total validation time. Small batches add overhead;
+simulator wall times establish neither physical speedup nor a measured overlap
+fraction. See [pipeline details](ann/metadata_dpu_search/README.md#optional-asynchronous-cpu-dpu-pipeline)
+and [recorded statistics](ann/EXECUTION_STATISTICS.md).
 
 ## What we measure
 

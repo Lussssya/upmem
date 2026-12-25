@@ -34,5 +34,7 @@ run_case "different query" 18 --min-date 2027-05-01 --query-id 99 --k 3
 
 "${host}" --self-test
 
+python3 "${script_dir}/test_pipeline.py"
+
 echo "All metadata-to-DPU search tests passed."
 
