@@ -54,12 +54,22 @@ def verify_run(path):
     result = json.loads(path.read_text())
     assert result["correctness"] == "PASS"
     search = result["search"]
-    assert result["schema_version"] == 2
-    assert 0 <= search["actual_position"] < search["searched_count"]
-    assert search["actual_position"] == search["expected_position"]
-    assert search["selected_ids"][search["actual_position"]] == search["actual_id"]
-    assert search["actual_id"] == search["expected_id"]
-    assert search["actual_bits"] == search["expected_bits"]
+    schema = result["schema_version"]
+    assert schema in (2, 3)
+    if schema == 2:
+        assert search["actual_position"] == search["expected_position"]
+        assert search["selected_ids"][search["actual_position"]] == search["actual_id"]
+        assert search["actual_id"] == search["expected_id"]
+        assert search["actual_bits"] == search["expected_bits"]
+    else:
+        neighbors = search["actual_neighbors"]
+        assert len(neighbors) == min(search["k"], search["searched_count"])
+        assert neighbors == search["expected_neighbors"]
+        for neighbor in neighbors:
+            position = neighbor["position"]
+            assert 0 <= position < search["searched_count"]
+            assert search["selected_ids"][position] == neighbor["id"]
+        assert neighbors == sorted(neighbors, key=lambda n: (n["distance"], n["id"]))
     days = read_upload_days(path.parent / "upload_dates.csv", search["base_vectors"])
     eligible = [i for i, day in enumerate(days) if day >= search["minimum_day"]]
     assert len(eligible) == search["eligible_count"]
@@ -74,12 +84,17 @@ def verify_run(path):
     assert result["retired_instructions"]["value"] is None
     assert result["dma_command_count"]["value"] is None
     payload = result["payload"]
-    assert payload["logical_useful_h2d_bytes"] == 4 + 512 + search["searched_count"] * 512
-    assert payload["transferred_h2d_bytes_including_padding"] == 1540
-    assert payload["d2h_output_bytes"] == 8 + 8 * int(search.get("pruning", {}).get("instrumented", False))
+    vector_bytes = 512 * search["searched_count"]
+    config_bytes = 8 if schema == 3 else 4
+    mram_bytes = 512 + vector_bytes if schema == 3 else 1536
+    assert payload["configuration_bytes"] == config_bytes
+    assert payload["logical_useful_h2d_bytes"] == config_bytes + 512 + vector_bytes
+    assert payload["transferred_h2d_bytes_including_padding"] == config_bytes + mram_bytes
+    output_bytes = 48 if schema == 3 else 8
+    assert payload["d2h_output_bytes"] == output_bytes + 8 * int(search.get("pruning", {}).get("instrumented", False))
     assert payload["useful_original_id_bytes"] == 0
     assert payload["original_id_slot_bytes_including_padding"] == 0
-    assert payload["transferred_mram_input_bytes_including_padding"] == 1536
+    assert payload["transferred_mram_input_bytes_including_padding"] == mram_bytes
     dataset = Path(search["dataset"])
     base = (dataset / "siftsmall_base.fvecs").read_bytes()
     queries = (dataset / "siftsmall_query.fvecs").read_bytes()
@@ -87,9 +102,10 @@ def verify_run(path):
         return data[i * 516 + 4:(i + 1) * 516]
     expected_input = vector(queries, search["query_id"])
     expected_input += b"".join(vector(base, i) for i in search["selected_ids"])
-    expected_input += bytes((2 - search["searched_count"]) * 512)
+    if schema == 2:
+        expected_input += bytes((2 - search["searched_count"]) * 512)
     actual_input = bytes(int(line) for line in (path.parent / "input_dpu_mram_heap_pointer_name_0_0_0.bin").read_text().splitlines())
-    assert actual_input == expected_input, "MRAM must contain only the original query/vectors and padding"
+    assert actual_input == expected_input, "MRAM stream does not match the expected query and candidate layout"
     for key, metric in result["simulated_counters"].items():
         assert metric["value"] == raw.get(key)
         assert metric["source"] and metric["unit"] and metric["clock_domain"]

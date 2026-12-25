@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+from bisect import insort
 import csv
 import json
 import struct
@@ -11,8 +12,8 @@ from pathlib import Path
 
 
 DIMENSIONS = 128
-ABS_TOLERANCE = 1.0e-3
-REL_TOLERANCE = 1.0e-6
+MAX_K = 5
+OUTPUT_BYTES = 48
 
 
 def f32(value: float) -> float:
@@ -56,21 +57,6 @@ def read_upload_days(path: Path, vector_count: int) -> list[int]:
     return days
 
 
-def read_actual_output(path: Path) -> tuple[int, int, float]:
-    lines = path.read_text(encoding="utf-8").splitlines()
-    if len(lines) not in (8, 16):
-        raise ValueError(f"expected 8 performance or 16 diagnostic bytes, found {len(lines)}")
-    values: list[int] = []
-    for line in lines:
-        value = int(line, 10)
-        if not 0 <= value <= 255:
-            raise ValueError(f"invalid output byte: {value}")
-        values.append(value)
-    result_position, distance_bits = struct.unpack("<II", bytes(values[:8]))
-    distance = struct.unpack("<f", struct.pack("<I", distance_bits))[0]
-    return result_position, distance_bits, distance
-
-
 def original_id_for_position(position: int, candidate_ids: list[int]) -> int:
     if not 0 <= position < len(candidate_ids):
         raise ValueError(f"DPU packed position {position} is outside [0, {len(candidate_ids)})")
@@ -86,12 +72,12 @@ def squared_l2(left: tuple[float, ...], right: tuple[float, ...]) -> float:
     return distance
 
 
-def diagnostic_counts(query, vectors, interval):
+def diagnostic_counts(query, vectors, interval, k):
     if interval == 0:
         return 0, len(vectors) * DIMENSIONS
-    best = f32(3.4028234663852886e38)
+    best = []
     pruned, dimensions = 0, 0
-    for candidate, vector in enumerate(vectors):
+    for vector in vectors:
         distance = f32(0)
         stopped = False
         for block in range(0, DIMENSIONS, interval):
@@ -99,12 +85,14 @@ def diagnostic_counts(query, vectors, interval):
                 difference = f32(query[dimension] - vector[dimension])
                 distance = f32(distance + f32(difference * difference))
             dimensions += interval
-            if block + interval < DIMENSIONS and candidate > 0 and distance > best:
+            if block + interval < DIMENSIONS and len(best) == k and distance > best[-1]:
                 pruned += 1
                 stopped = True
                 break
-        if not stopped and distance < best:
-            best = distance
+        if not stopped:
+            insort(best, distance)
+            if len(best) > k:
+                best.pop()
     return pruned, dimensions
 
 
@@ -118,7 +106,8 @@ def main() -> int:
     parser.add_argument("--metadata-file", type=Path, required=True)
     parser.add_argument("--query-id", type=int, required=True)
     parser.add_argument("--minimum-day", type=int, required=True)
-    parser.add_argument("--candidate-limit", type=int, choices=(1, 2), required=True)
+    parser.add_argument("--candidate-limit", type=int, choices=range(1, 10001), metavar="1..10000", required=True)
+    parser.add_argument("--k", type=int, choices=range(1, MAX_K + 1), default=1)
     args = parser.parse_args()
 
     base = read_fvecs(args.dataset_dir / "siftsmall_base.fvecs")
@@ -141,35 +130,42 @@ def main() -> int:
         for vector_id in candidate_ids
     ]
     reference.sort(key=lambda item: (item[0], item[1]))
-    expected_distance, expected_id = reference[0]
-    expected_position = candidate_ids.index(expected_id)
-    expected_bits = struct.unpack("<I", struct.pack("<f", expected_distance))[0]
+    positions_by_id = {vector_id: position for position, vector_id in enumerate(candidate_ids)}
+    expected = [
+        {"position": positions_by_id[vector_id], "id": vector_id, "distance": distance,
+         "bits": struct.unpack("<I", struct.pack("<f", distance))[0]}
+        for distance, vector_id in reference[:args.k]
+    ]
 
     output_bytes = bytes(int(line) for line in args.actual_output.read_text().splitlines())
-    if len(output_bytes) != 8 + 8 * args.prune_counters:
+    if len(output_bytes) != OUTPUT_BYTES + 8 * args.prune_counters:
         raise ValueError("output size does not match the selected instrumentation build")
+    count, status, *slots = struct.unpack_from("<12I", output_bytes)
+    if status != 0 or count != len(expected):
+        raise ValueError(f"DPU returned status={status}, count={count}; expected {len(expected)} results")
+    if slots[count:MAX_K] != [0xffffffff] * (MAX_K - count) or slots[MAX_K + count:] != [0x7f7fffff] * (MAX_K - count):
+        raise ValueError("unexpected values in inactive output slots")
+    actual = []
+    for position, bits in zip(slots[:count], slots[MAX_K:MAX_K + count], strict=True):
+        actual.append({
+            "position": position, "id": original_id_for_position(position, candidate_ids),
+            "distance": struct.unpack("<f", struct.pack("<I", bits))[0], "bits": bits,
+        })
+
     pruned, dimensions = None, None
     if args.prune_counters:
-        pruned, dimensions = struct.unpack_from("<II", output_bytes, 8)
-        expected_counts = diagnostic_counts(queries[args.query_id], [base[i] for i in candidate_ids], args.prune_interval)
+        pruned, dimensions = struct.unpack_from("<II", output_bytes, OUTPUT_BYTES)
+        expected_counts = diagnostic_counts(
+            queries[args.query_id], [base[i] for i in candidate_ids], args.prune_interval, args.k)
         if (pruned, dimensions) != expected_counts:
             raise ValueError(f"DPU diagnostic counts {(pruned, dimensions)} != independent counts {expected_counts}")
-    actual_position, actual_bits, actual_distance = read_actual_output(args.actual_output)
-    actual_id = original_id_for_position(actual_position, candidate_ids)
-    tolerance = ABS_TOLERANCE + REL_TOLERANCE * abs(expected_distance)
-    passed = actual_position == expected_position and actual_id == expected_id and abs(actual_distance - expected_distance) <= tolerance
+    passed = actual == expected
 
     print(f"Pruning interval={args.prune_interval} counters={args.prune_counters} pruned={pruned if pruned is not None else 'N/A'} dimensions={dimensions if dimensions is not None else 'N/A'}")
-    print(f"Metadata-eligible original IDs: {candidate_ids}")
-    print(
-        f"DPU result: position={actual_position} id={actual_id} squared_l2={actual_distance:.4f} "
-        f"bits=0x{actual_bits:08x}"
-    )
-    print(
-        f"CPU reference: position={expected_position} id={expected_id} squared_l2={expected_distance:.4f} "
-        f"bits=0x{expected_bits:08x}"
-    )
-    print(f"Distance tolerance: {ABS_TOLERANCE} + {REL_TOLERANCE} * abs(reference)")
+    for label, neighbors in (("DPU result", actual), ("CPU reference", expected)):
+        for rank, neighbor in enumerate(neighbors, 1):
+            print(f"{label} rank {rank}: position={neighbor['position']} id={neighbor['id']} "
+                  f"squared_l2={neighbor['distance']:.4f} bits=0x{neighbor['bits']:08x}")
     print(f"Correctness: {'PASS' if passed else 'FAIL'}")
     if args.result_json:
         args.result_json.write_text(json.dumps({
@@ -184,12 +180,9 @@ def main() -> int:
             "eligible_count": len(eligible_ids),
             "candidate_limit": args.candidate_limit,
             "searched_count": len(candidate_ids), "selected_ids": candidate_ids,
-            "k": 1, "dpus": 1, "tasklets": 1,
-            "output_semantics": "packed candidate position and float32 squared-L2 bits",
-            "actual_position": actual_position, "expected_position": expected_position,
-            "actual_id": actual_id, "actual_distance": actual_distance,
-            "actual_bits": actual_bits, "expected_id": expected_id,
-            "expected_distance": expected_distance, "expected_bits": expected_bits,
+            "k": args.k, "dpus": 1, "tasklets": 1,
+            "output_semantics": "ranked packed candidate positions and float32 squared-L2 bits",
+            "actual_neighbors": actual, "expected_neighbors": expected,
         }, indent=2) + "\n")
     return 0 if passed else 1
 

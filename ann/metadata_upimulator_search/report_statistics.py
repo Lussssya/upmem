@@ -76,7 +76,7 @@ def main():
     run_dir = args.run_dir
     # Keep independent raw artifacts before the next run reuses bin/sift_metadata_search.
     for name in ["log.txt", "options.txt", "args.txt", "values.txt", "actual_output.bin",
-                 "input_dpu_mram_heap_pointer_name_0_0_0.bin", "input_candidate_count_0_0.bin"]:
+                 "input_dpu_mram_heap_pointer_name_0_0_0.bin", "input_search_config_0_0.bin"]:
         path = args.bin_dir / name
         if path.exists():
             shutil.copy2(path, run_dir / name)
@@ -98,19 +98,19 @@ def main():
         path = run_dir / name
         return len(path.read_text().splitlines()) if path.exists() else None
     mram_bytes = stream_bytes("input_dpu_mram_heap_pointer_name_0_0_0.bin")
-    config_bytes = stream_bytes("input_candidate_count_0_0.bin")
+    config_bytes = stream_bytes("input_search_config_0_0.bin")
     payload = {
         "query_bytes": 128 * 4,
         "useful_candidate_vector_bytes": searched * 128 * 4 if searched is not None else None,
         "useful_original_id_bytes": 0,
         "configuration_bytes": config_bytes,
-        "logical_useful_h2d_bytes": 4 + 512 + searched * 512 if searched is not None else None,
+        "logical_useful_h2d_bytes": config_bytes + 512 + searched * 512 if searched is not None and config_bytes is not None else None,
         "transferred_mram_input_bytes_including_padding": mram_bytes,
-        "candidate_vector_slot_bytes_including_padding": 2 * 128 * 4,
+        "candidate_vector_slot_bytes_including_padding": mram_bytes - 512 if mram_bytes is not None else None,
         "original_id_slot_bytes_including_padding": 0,
         "transferred_h2d_bytes_including_padding": mram_bytes + config_bytes if mram_bytes is not None and config_bytes is not None else None,
         "d2h_output_bytes": stream_bytes("actual_output.bin"),
-        "source": "host.go InputDpuMramHeapPointerName/InputDpuHost fixed query/vector layout; original IDs remain on host; generated input/output byte-stream line counts; excludes executable and runtime initialization",
+        "source": "host.go InputDpuMramHeapPointerName/InputDpuHost query plus selected vectors; original IDs remain on host; generated input/output byte-stream line counts; excludes executable and runtime initialization",
     }
     provenance = {}
     for relative in ["src/simulator/dpu/dpu.go", "src/simulator/dpu/logic/logic.go",
@@ -123,10 +123,10 @@ def main():
         provenance[relative] = hashlib.sha256((args.root / relative).read_bytes()).hexdigest()
     passed = args.simulator_status == 0 and args.decoder_status == 0 and search.get("correctness") == "PASS"
     result = {
-        "schema_version": 2, "backend": "Go-uPIMulator-cycle-level",
+        "schema_version": 3, "backend": "Go-uPIMulator-cycle-level",
         "correctness": "PASS" if passed else "FAIL", "search": search,
         "pruning": search.get("pruning"),
-        "output_semantics": "packed candidate position and float32 squared-L2 bits",
+        "output_semantics": search.get("output_semantics"),
         "filter_date": str(date(2000, 1, 1) + timedelta(days=search["minimum_day"])) if "minimum_day" in search else None,
         "metadata": {"source": str(args.metadata_file.resolve()), "seed": 42,
                      "generation": "Python random.Random(42).shuffle(list(range(10000)))",
@@ -148,21 +148,21 @@ def main():
     print("\nExecution statistics: Go uPIMulator cycle-level model")
     print(f"  dataset={search.get('dataset', 'N/A')} query_id={search.get('query_id', 'N/A')} filter_date={result['filter_date']}")
     print(f"  metadata={result['metadata']['source']} seed=42 sha256={result['metadata']['sha256']}")
-    print(f"  eligible={search.get('eligible_count', 'N/A')} searched={search.get('searched_count', 'N/A')} k=1 dpus=1 tasklets=1 correctness={result['correctness']}")
+    print(f"  eligible={search.get('eligible_count', 'N/A')} searched={search.get('searched_count', 'N/A')} k={search.get('k', 'N/A')} dpus=1 tasklets=1 correctness={result['correctness']}")
     print(f"  logic_frequency={options.get('logic_frequency', 'N/A')} MHz memory_frequency={options.get('memory_frequency', 'N/A')} MHz (configured domains)")
     for key, metric in metrics.items():
         print(f"  {key}: {display(metric['value'])} {metric['unit']} [{metric['clock_domain']}]")
     print(f"  issued_IPC: {display(ipc)} issued instructions / logic cycle")
     print("  retired_instructions: N/A; DMA command count: N/A; host hardware CPU cycles: N/A")
     print(f"Pruning: {result['pruning']}")
-    print("Logical payload and padded transport (separate from row-buffer traffic):")
+    print("Logical payload and transport (separate from row-buffer traffic):")
     for key, value in payload.items():
         if key != "source":
             print(f"  {key}: {display(value)} bytes")
     print("Real host process measurements (not simulated time):")
     for phase, timing in host.items():
         print(f"  {phase}: wall={timing['wall_ms']:.6f} ms user_CPU={timing['user_cpu_ms']:.6f} ms system_CPU={timing['system_cpu_ms']:.6f} ms")
-    print(f"SUMMARY: backend=Go-uPIMulator-cycle-level query_id={search.get('query_id', 'N/A')} candidates={display(searched)} k=1 logic_cycles={display(raw.get('Logic[0_0_0]_logic_cycle'))} issued_instructions={display(raw.get('Logic[0_0_0]_num_instructions'))} issued_ipc={display(ipc)}")
+    print(f"SUMMARY: backend=Go-uPIMulator-cycle-level query_id={search.get('query_id', 'N/A')} candidates={display(searched)} k={search.get('k', 'N/A')} logic_cycles={display(raw.get('Logic[0_0_0]_logic_cycle'))} issued_instructions={display(raw.get('Logic[0_0_0]_num_instructions'))} issued_ipc={display(ipc)}")
     print(f"Statistics JSON: {run_dir / 'result.json'}")
     print(f"Preserved raw statistics: {run_dir / 'log.txt'}")
     # Correctness is independent of counter availability, which remains visible as N/A.

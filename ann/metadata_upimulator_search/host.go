@@ -8,24 +8,31 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"uPIMulator/src/abi/encoding"
 	"uPIMulator/src/misc"
 )
 
 const siftMetadataDimensions = 128
-const siftMetadataMaxCandidates = 2
+const siftMetadataMaxCandidates = 10000
+const siftMetadataMaxK = 5
+
+type siftMetadataNeighbor struct {
+	position int
+	distance float32
+}
 
 type SiftMetadataSearch struct {
-	numDpus          int
-	queryID          int
-	minimumDay       int
-	candidateLimit   int
-	query            []float32
-	candidateIDs     []uint32
-	candidates       [][]float32
-	expectedPosition uint32
-	expectedBits     uint32
+	numDpus        int
+	queryID        int
+	minimumDay     int
+	candidateLimit int
+	query          []float32
+	candidateIDs   []uint32
+	candidates     [][]float32
+	k              int
+	expected       []siftMetadataNeighbor
 }
 
 func (this *SiftMetadataSearch) Init(commandLineParser *misc.CommandLineParser) {
@@ -34,14 +41,18 @@ func (this *SiftMetadataSearch) Init(commandLineParser *misc.CommandLineParser) 
 	numDpusPerRank := int(commandLineParser.IntParameter("num_dpus_per_rank"))
 	params := commandLineParser.DataPrepParams()
 
-	if len(params) != 3 {
-		panic(errors.New("SIFT_METADATA_SEARCH expects query ID, minimum day, and candidate limit"))
+	if len(params) != 4 {
+		panic(errors.New("SIFT_METADATA_SEARCH expects query ID, minimum day, candidate limit, and K"))
 	}
 	if params[1] < 0 {
 		panic(errors.New("minimum day must be nonnegative"))
 	}
 	if params[2] < 1 || params[2] > siftMetadataMaxCandidates {
-		panic(errors.New("candidate limit must be one or two"))
+		panic(errors.New("candidate limit must be in 1..10000"))
+	}
+
+	if params[3] < 1 || params[3] > siftMetadataMaxK {
+		panic(errors.New("K must be in 1..5"))
 	}
 
 	datasetDir := os.Getenv("UPIMULATOR_SIFT_DIR")
@@ -64,6 +75,7 @@ func (this *SiftMetadataSearch) Init(commandLineParser *misc.CommandLineParser) 
 	this.queryID = params[0]
 	this.minimumDay = params[1]
 	this.candidateLimit = params[2]
+	this.k = params[3]
 	this.query = queries[this.queryID]
 	this.candidateIDs = make([]uint32, 0, this.candidateLimit)
 	this.candidates = make([][]float32, 0, this.candidateLimit)
@@ -91,14 +103,14 @@ func (this *SiftMetadataSearch) Init(commandLineParser *misc.CommandLineParser) 
 		panic(errors.New("metadata filter selected no candidates"))
 	}
 
-	this.expectedPosition, this.expectedBits = this.cpuReference()
+	this.expected = this.cpuReference()
 }
 
 func (this *SiftMetadataSearch) InputDpuHost(execution int, dpuID int) map[string]*encoding.ByteStream {
 	this.validate(execution, dpuID)
-	return map[string]*encoding.ByteStream{
-		"candidate_count": siftMetadataWord32(uint32(len(this.candidates))),
-	}
+	config := siftMetadataWord32(uint32(len(this.candidates)))
+	config.Merge(siftMetadataWord32(uint32(this.k)))
+	return map[string]*encoding.ByteStream{"search_config": config}
 }
 
 // Expected output uses packed positions; Python validates/maps the actual DPU output.
@@ -106,8 +118,22 @@ func (this *SiftMetadataSearch) OutputDpuHost(execution int, dpuID int) map[stri
 	this.validate(execution, dpuID)
 	result := new(encoding.ByteStream)
 	result.Init()
-	result.Merge(siftMetadataWord32(this.expectedPosition))
-	result.Merge(siftMetadataWord32(this.expectedBits))
+	result.Merge(siftMetadataWord32(uint32(len(this.expected))))
+	result.Merge(siftMetadataWord32(0)) // success status
+	for rank := 0; rank < siftMetadataMaxK; rank++ {
+		position := ^uint32(0)
+		if rank < len(this.expected) {
+			position = uint32(this.expected[rank].position)
+		}
+		result.Merge(siftMetadataWord32(position))
+	}
+	for rank := 0; rank < siftMetadataMaxK; rank++ {
+		bits := uint32(0x7f7fffff) // FLT_MAX in unused slots
+		if rank < len(this.expected) {
+			bits = math.Float32bits(this.expected[rank].distance)
+		}
+		result.Merge(siftMetadataWord32(bits))
+	}
 	if os.Getenv("ANN_PRUNE_COUNTERS") == "1" {
 		pruned, dimensions := this.pruningCounts()
 		result.Merge(siftMetadataWord32(pruned))
@@ -124,19 +150,17 @@ func (this *SiftMetadataSearch) InputDpuMramHeapPointerName(
 	input := new(encoding.ByteStream)
 	input.Init()
 
-	for _, value := range this.query {
-		input.Merge(siftMetadataWord32(math.Float32bits(value)))
-	}
-	for candidate := 0; candidate < siftMetadataMaxCandidates; candidate++ {
-		if candidate < len(this.candidates) {
-			for _, value := range this.candidates[candidate] {
-				input.Merge(siftMetadataWord32(math.Float32bits(value)))
-			}
-		} else {
-			for dimension := 0; dimension < siftMetadataDimensions; dimension++ {
-				input.Merge(siftMetadataWord32(0))
+	appendVector := func(vector []float32) {
+		for _, value := range vector {
+			bits := math.Float32bits(value)
+			for shift := uint(0); shift < 32; shift += 8 {
+				input.Append(uint8(bits >> shift))
 			}
 		}
+	}
+	appendVector(this.query)
+	for _, vector := range this.candidates {
+		appendVector(vector)
 	}
 	return 0, input
 }
@@ -155,27 +179,27 @@ func (this *SiftMetadataSearch) NumExecutions() int {
 	return 1
 }
 
-func (this *SiftMetadataSearch) cpuReference() (uint32, uint32) {
-	bestID := ^uint32(0)
-	bestPosition := ^uint32(0)
-	bestDistance := math.Float32frombits(0x7f7fffff)
+func (this *SiftMetadataSearch) cpuReference() []siftMetadataNeighbor {
+	neighbors := make([]siftMetadataNeighbor, 0, len(this.candidates))
 	for candidate, vector := range this.candidates {
 		distance := float32(0)
 		for dimension := 0; dimension < siftMetadataDimensions; dimension++ {
 			difference := this.query[dimension] - vector[dimension]
 			distance += difference * difference
 		}
-		id := this.candidateIDs[candidate]
-		if distance < bestDistance || (distance == bestDistance && id < bestID) {
-			bestDistance = distance
-			bestID = id
-			bestPosition = uint32(candidate)
+		neighbors = append(neighbors, siftMetadataNeighbor{candidate, distance})
+	}
+	sort.Slice(neighbors, func(i, j int) bool {
+		left, right := neighbors[i], neighbors[j]
+		if left.distance == right.distance {
+			return this.candidateIDs[left.position] < this.candidateIDs[right.position]
 		}
+		return left.distance < right.distance
+	})
+	if len(neighbors) > this.k {
+		neighbors = neighbors[:this.k]
 	}
-	if bestPosition >= uint32(len(this.candidateIDs)) {
-		panic(errors.New("CPU reference produced an out-of-range packed position"))
-	}
-	return bestPosition, math.Float32bits(bestDistance)
+	return neighbors
 }
 
 func (this *SiftMetadataSearch) validate(execution int, dpuID int) {
@@ -280,9 +304,9 @@ func (this *SiftMetadataSearch) pruningCounts() (uint32, uint32) {
 	if interval == 0 {
 		return 0, uint32(len(this.candidates) * siftMetadataDimensions)
 	}
-	best := math.Float32frombits(0x7f7fffff)
+	best := make([]float32, 0, this.k)
 	var pruned, dimensions uint32
-	for candidate, vector := range this.candidates {
+	for _, vector := range this.candidates {
 		distance := float32(0)
 		stopped := false
 		for block := 0; block < siftMetadataDimensions; block += interval {
@@ -291,14 +315,22 @@ func (this *SiftMetadataSearch) pruningCounts() (uint32, uint32) {
 				distance += difference * difference
 			}
 			dimensions += uint32(interval)
-			if block+interval < siftMetadataDimensions && candidate > 0 && distance > best {
+			if block+interval < siftMetadataDimensions && len(best) == this.k && distance > best[this.k-1] {
 				pruned++
 				stopped = true
 				break
 			}
 		}
-		if !stopped && distance < best {
-			best = distance
+		if stopped {
+			continue
+		}
+		rank := sort.Search(len(best), func(i int) bool { return best[i] > distance })
+		if rank < this.k {
+			if len(best) < this.k {
+				best = append(best, 0)
+			}
+			copy(best[rank+1:], best[rank:])
+			best[rank] = distance
 		}
 	}
 	return pruned, dimensions

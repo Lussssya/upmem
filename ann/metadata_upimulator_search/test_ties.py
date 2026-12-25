@@ -36,8 +36,8 @@ def main():
                            if line.startswith("Statistics JSON: ")))
         verify_run(report)
         result = json.loads(report.read_text())["search"]
-        assert result["actual_position"] == 0 and result["actual_id"] == min(ids)
-        assert result["actual_bits"] == result["expected_bits"]
+        neighbor, = result["actual_neighbors"]
+        assert neighbor["position"] == 0 and neighbor["id"] == min(ids)
         print("Cycle-level packed-position tie test: PASS")
 
 

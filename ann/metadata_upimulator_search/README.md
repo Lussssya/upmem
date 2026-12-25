@@ -4,8 +4,8 @@ This is a separate cycle-level execution path for the metadata-aware nearest-
 neighbor experiment. It leaves `ann/metadata_dpu_search/` and its UPMEM SDK
 functional-simulator program unchanged.
 
-The prototype uses one DPU, one tasklet, K=1, and one or two real SIFT-small
-candidates. Synthetic metadata is identical to the functional experiment:
+The experiment uses one DPU and one tasklet, with K=1–5 and up to 10,000
+SIFT-small candidates. Synthetic metadata is identical to the functional experiment:
 the shared seed-42 permutation in `ann/metadata/upload_dates.csv`. Eligible IDs are
 selected in ascending original-ID order after applying `upload_date >=` the
 requested date.
@@ -24,8 +24,8 @@ examples, validation, and a suggested line-by-line review order.
 ```text
 offset 0:       query, 128 float32 values (512 bytes)
 offset 512:     candidate 0, 128 float32 values (512 bytes)
-offset 1024:    candidate 1, 128 float32 values (512 bytes)
-total:          1536 bytes (query + two padded vector slots; no ID region)
+offset 512+512*i: candidate i (512 bytes)
+total:          512 * (1 + searched_count) bytes
 ```
 
 The DPU reads each vector into WRAM with aligned 512-byte `mram_read` calls.
@@ -46,17 +46,19 @@ cd /home/vboxuser/pim/upmem-tests/ann/metadata_upimulator_search
 
 cd /home/vboxuser/pim/upimulator/golang/uPIMulator
 ./run_sift_metadata_search.sh \
-    --query-id 42 --min-date 2027-05-17 --candidates 2
+    --query-id 42 --min-date 2027-05-01 --candidates 18 --k 5
 ```
+
+The defaults are two candidates and K=1. The candidate limit caps the number
+of eligible vectors scanned. Filters must select at least one candidate.
 
 The runner captures the real DPU output, independently recomputes the same
 filtered brute-force result in `decode_result.py`, and prints the simulator's
 raw execution and memory counters. The Go adapter also supplies independently
 calculated expected bytes to uPIMulator's normal output validator.
 
-This is the Go cycle-level uPIMulator, not the UPMEM SDK functional simulator
-and not physical UPMEM hardware. It is intentionally limited to two candidates
-while validating soft-float execution and data layout.
+Statistics describe the Go cycle-level model. Float32 software arithmetic
+makes larger simulations expensive.
 
 ## Floating-point compatibility fix
 
@@ -98,22 +100,18 @@ validates these artifacts and runs the installed XOR unit test.
 
 ## Packed-position output
 
-The eight-byte output is `uint32 position` followed by float32 squared-L2 bits.
-The Go CPU reference still uses original IDs for tie-breaking but emits the
-expected packed position. The Python host verifier decodes the actual DPU
-position, rejects values outside `[0, searched_count)`, then translates using
-its host-only selected-ID array. The Go adapter retains `candidateIDs` only on
-host; it never serializes that array into MRAM.
+The DPU uses the functional SDK kernel's sorted top-K insertion. Its 48-byte
+output contains a result count, status, five packed positions and five float32
+distances. The verifier compares all returned ranks and distance bits against
+the full CPU reference and maps positions to original IDs. When fewer than K
+vectors qualify, only that many ranks are returned. Unused slots carry sentinel
+values.
 
-Packing is ascending by original ID. Thus `(distance, position)` and
-`(distance, original ID)` have identical ranking/ties. Do not reorder packing
-without revisiting this invariant. Float32 arithmetic and limits are unchanged.
-
-The configuration is four bytes; padded MRAM input is 1536 bytes, including an
-unused zero vector slot when searching one candidate. Total transferred input is
-1540 bytes in both cases; useful logical input is `516 + searched_count * 512`.
-ID-related payload fields are zero. Output stays eight bytes. JSON schema 2
-explicitly identifies position semantics and records both positions and IDs.
+Packing is ascending by original ID, so distance ties ordered by packed position
+match distance ties ordered by original ID. The configuration is eight bytes
+(candidate count and K). Input totals `520 + searched_count * 512` bytes with no
+unused vector slots. Original IDs stay on the host. JSON schema 3 records the
+actual and expected ranked lists.
 
 The regression suite adds Go serialization/tie tests, Python bounds/source checks,
 and an actual-DPU tie run on a temporary copy of SIFT-small. The fixture duplicates
@@ -124,9 +122,9 @@ Archived raw input preserves the fixture vectors; the temporary dataset is remov
 ## Optional squared-L2 early termination
 
 The runner accepts `--prune-interval 0|1|4|8|16|32` and `--prune-counters 0|1`.
-Defaults preserve full-distance execution without instrumentation. These select
-compile-time kernel variants, not a new input layout. The K=1 threshold is valid
-only after a neighbor exists. Strictly greater partial sums stop; ties do not.
-Counter-free output stays eight bytes; diagnostic output is 16 bytes and the
-independent verifier checks the DPU counters as well as the exact original-ID
-result. See [mechanism, measurement scopes and matrix tests](../PRUNING.md).
+Defaults keep full-distance execution and disable diagnostic counters. These
+flags select compile-time kernel variants. The pruning threshold becomes valid
+when K neighbors have been inserted. A partial sum must strictly exceed the
+worst accepted distance to prune. Diagnostic output adds eight bytes for pruned
+candidate and evaluated dimension counts. See the [pruning guide](../PRUNING.md)
+for the correctness argument.

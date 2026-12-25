@@ -8,11 +8,12 @@ metadata_file="${root_dir}/sift_upload_dates.csv"
 query_id=42
 minimum_date=2027-05-17
 candidate_limit=2
+k=1
 prune_interval=0
 prune_counters=0
 
 usage() {
-    printf 'Usage: %s [--query-id N] [--min-date YYYY-MM-DD] [--candidates 1|2] [--prune-interval 0|1|4|8|16|32] [--prune-counters 0|1]\n' "$0"
+    printf 'Usage: %s [--query-id N] [--min-date YYYY-MM-DD] [--candidates 1..10000] [--k 1..5] [--prune-interval 0|1|4|8|16|32] [--prune-counters 0|1]\n' "$0"
 }
 
 while (( $# > 0 )); do
@@ -31,6 +32,10 @@ while (( $# > 0 )); do
             ;;
         --min-date)
             minimum_date=${2:-}
+            shift 2
+            ;;
+        --k)
+            k=${2:-}
             shift 2
             ;;
         --candidates)
@@ -59,8 +64,12 @@ if [[ ! ${query_id} =~ ^[0-9]+$ ]]; then
     printf 'ERROR: query ID must be nonnegative\n' >&2
     exit 2
 fi
-if [[ ${candidate_limit} != 1 && ${candidate_limit} != 2 ]]; then
-    printf 'ERROR: candidates must be 1 or 2\n' >&2
+if [[ ! ${candidate_limit} =~ ^([1-9][0-9]{0,3}|10000)$ ]]; then
+    printf 'ERROR: candidates must be in 1..10000\n' >&2
+    exit 2
+fi
+if [[ ! ${k} =~ ^[1-5]$ ]]; then
+    printf 'ERROR: K must be in 1..5\n' >&2
     exit 2
 fi
 for filename in siftsmall_base.fvecs siftsmall_query.fvecs; do
@@ -100,11 +109,12 @@ measure="${root_dir}/measure_sift_command.py"
 printf 'Run artifacts: %s\n' "${run_dir}"
 actual_output="${bin_dir}/actual_output.bin"
 stats_file="${bin_dir}/log.txt"
-rm -f -- "${actual_output}" "${stats_file}"
+# The simulator loads input streams by filename, including those left by older runs.
+rm -f -- "${actual_output}" "${stats_file}" "${bin_dir}/input_candidate_count_0_0.bin"
 
 printf 'Running cycle-level Go uPIMulator SIFT search\n'
-printf 'query_id=%s min_date=%s minimum_day=%s candidates=%s\n' \
-    "${query_id}" "${minimum_date}" "${minimum_day}" "${candidate_limit}"
+printf 'query_id=%s min_date=%s minimum_day=%s candidates=%s k=%s\n' \
+    "${query_id}" "${minimum_date}" "${minimum_day}" "${candidate_limit}" "${k}"
 
 python3 "${measure}" --output "${host_timings}" --phase go_build -- \
     go -C "${root_dir}" build -o build/uPIMulator ./src
@@ -126,7 +136,7 @@ python3 "${measure}" --output "${host_timings}" --phase simulator_process -- \
     --num_dpus_per_rank 1 \
     --num_tasklets 1 \
     --num_simulation_threads 2 \
-    --data_prep_params "${query_id},${minimum_day},${candidate_limit}" \
+    --data_prep_params "${query_id},${minimum_day},${candidate_limit},${k}" \
     >"${run_dir}/simulator_stdout.log" 2>&1
 simulator_status=$?
 set -e
@@ -144,7 +154,7 @@ if [[ -f ${actual_output} ]]; then
         --metadata-file "${metadata_file}" \
         --query-id "${query_id}" \
         --minimum-day "${minimum_day}" \
-        --candidate-limit "${candidate_limit}" >"${run_dir}/verification_stdout.log" 2>&1
+        --candidate-limit "${candidate_limit}" --k "${k}" >"${run_dir}/verification_stdout.log" 2>&1
     decoder_status=$?
     set -e
     cat "${run_dir}/verification_stdout.log"
