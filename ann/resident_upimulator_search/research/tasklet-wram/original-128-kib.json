@@ -1,0 +1,3125 @@
+{
+  "simulator_configuration": {
+    "upstream_revision": "870d916334e9ff0b190f555f951a9ec3c4257781",
+    "wram_base_address": 512,
+    "wram_capacity_bytes": 131072,
+    "stack_policy": "all_24_tasklet_slots",
+    "stack_bytes_per_slot": 2048
+  },
+  "historical_raw_artifacts": "build/tasklet-performance/",
+  "query_id": 42,
+  "runs": [
+    {
+      "dpu_count": 4,
+      "partition": "contiguous",
+      "k": 5,
+      "filters": {
+        "day": [
+          9490,
+          null
+        ],
+        "size": [
+          null,
+          null
+        ],
+        "all_tags": 0,
+        "any_tags": 0
+      },
+      "simulator_process_wall_seconds": 60.90567947400268,
+      "logical_host_payload_bytes": {
+        "initial_database": 5240000,
+        "query": 2192,
+        "output": 288
+      },
+      "global": {
+        "eligible": 21,
+        "max_logic_cycles": 3373489,
+        "mean_logic_cycles": 2267306.75,
+        "min_logic_cycles": 1023802,
+        "issued_instructions": 821138,
+        "load_balancing_efficiency": 0.6720954922337082,
+        "wram_linked_bytes_per_dpu": 52544,
+        "mram_read_bytes": 50752,
+        "completion_weighted_issued_ipc": 0.09054112329529297
+      },
+      "per_dpu": [
+        {
+          "dpu": 0,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 5,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 0,
+          "tag_dma_bytes": 0,
+          "vector_dma_bytes": 2560,
+          "logic_cycles": 2150466,
+          "issued_instructions": 194671,
+          "memory_controller_cycles": 12902796,
+          "mram_read_bytes": 12560,
+          "lockstep_logic_cycles": 3373489,
+          "lockstep_memory_cycles": 20240934,
+          "neighbors": [
+            {
+              "position": 719,
+              "base_id": 719,
+              "squared_l2": 112688.0
+            },
+            {
+              "position": 4,
+              "base_id": 4,
+              "squared_l2": 191596.0
+            },
+            {
+              "position": 1095,
+              "base_id": 1095,
+              "squared_l2": 402979.0
+            },
+            {
+              "position": 421,
+              "base_id": 421,
+              "squared_l2": 422020.0
+            },
+            {
+              "position": 36,
+              "base_id": 36,
+              "squared_l2": 453294.0
+            }
+          ],
+          "wram": {
+            "linked_bytes": 52544,
+            "capacity_bytes": 131072,
+            "static_data_bytes": 3196,
+            "reserved_stack_bytes": 49152,
+            "runtime_alignment_and_cache_bytes": 196,
+            "dma_buffer_bytes": 2048,
+            "stack_high_water_bytes": null
+          },
+          "tasklet_count": 1,
+          "issued_ipc": 0.09052503038876225,
+          "scheduler_raw_lockstep": {
+            "ThreadScheduler[0_0_0]_breakdown_etc": 3169747,
+            "ThreadScheduler[0_0_0]_breakdown_run": 194671,
+            "ThreadScheduler[0_0_0]_breakdown_dma": 9071,
+            "Logic[0_0_0]_active_tasklets_1": 2141105,
+            "Logic[0_0_0]_active_tasklets_0": 1232384
+          },
+          "tasklets": [
+            {
+              "tasklet": 0,
+              "assigned": 2500,
+              "examined": 2500,
+              "eligible": 5,
+              "distance_computations": 5,
+              "completion_cycles": null,
+              "day_dma_bytes": 10000,
+              "size_dma_bytes": 0,
+              "tag_dma_bytes": 0,
+              "vector_dma_bytes": 2560
+            }
+          ],
+          "tasklet_stats_source": "single-tasklet DPU counters"
+        },
+        {
+          "dpu": 1,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 2,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 0,
+          "tag_dma_bytes": 0,
+          "vector_dma_bytes": 1024,
+          "logic_cycles": 1023802,
+          "issued_instructions": 92351,
+          "memory_controller_cycles": 6142812,
+          "mram_read_bytes": 11024,
+          "lockstep_logic_cycles": 3373489,
+          "lockstep_memory_cycles": 20240934,
+          "neighbors": [
+            {
+              "position": 1771,
+              "base_id": 4271,
+              "squared_l2": 356356.0
+            },
+            {
+              "position": 65,
+              "base_id": 2565,
+              "squared_l2": 375633.0
+            }
+          ],
+          "wram": {
+            "linked_bytes": 52544,
+            "capacity_bytes": 131072,
+            "static_data_bytes": 3196,
+            "reserved_stack_bytes": 49152,
+            "runtime_alignment_and_cache_bytes": 196,
+            "dma_buffer_bytes": 2048,
+            "stack_high_water_bytes": null
+          },
+          "tasklet_count": 1,
+          "issued_ipc": 0.09020396521983742,
+          "scheduler_raw_lockstep": {
+            "ThreadScheduler[0_0_1]_breakdown_etc": 3273211,
+            "ThreadScheduler[0_0_1]_breakdown_run": 92351,
+            "ThreadScheduler[0_0_1]_breakdown_dma": 7927,
+            "Logic[0_0_1]_active_tasklets_1": 1015618,
+            "Logic[0_0_1]_active_tasklets_0": 2357871
+          },
+          "tasklets": [
+            {
+              "tasklet": 0,
+              "assigned": 2500,
+              "examined": 2500,
+              "eligible": 2,
+              "distance_computations": 2,
+              "completion_cycles": null,
+              "day_dma_bytes": 10000,
+              "size_dma_bytes": 0,
+              "tag_dma_bytes": 0,
+              "vector_dma_bytes": 1024
+            }
+          ],
+          "tasklet_stats_source": "single-tasklet DPU counters"
+        },
+        {
+          "dpu": 2,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 6,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 0,
+          "tag_dma_bytes": 0,
+          "vector_dma_bytes": 3072,
+          "logic_cycles": 2521470,
+          "issued_instructions": 228364,
+          "memory_controller_cycles": 15128820,
+          "mram_read_bytes": 13072,
+          "lockstep_logic_cycles": 3373489,
+          "lockstep_memory_cycles": 20240934,
+          "neighbors": [
+            {
+              "position": 1903,
+              "base_id": 6903,
+              "squared_l2": 173742.0
+            },
+            {
+              "position": 2344,
+              "base_id": 7344,
+              "squared_l2": 186639.0
+            },
+            {
+              "position": 303,
+              "base_id": 5303,
+              "squared_l2": 188564.0
+            },
+            {
+              "position": 1737,
+              "base_id": 6737,
+              "squared_l2": 297717.0
+            },
+            {
+              "position": 474,
+              "base_id": 5474,
+              "squared_l2": 332301.0
+            }
+          ],
+          "wram": {
+            "linked_bytes": 52544,
+            "capacity_bytes": 131072,
+            "static_data_bytes": 3196,
+            "reserved_stack_bytes": 49152,
+            "runtime_alignment_and_cache_bytes": 196,
+            "dma_buffer_bytes": 2048,
+            "stack_high_water_bytes": null
+          },
+          "tasklet_count": 1,
+          "issued_ipc": 0.09056780370180886,
+          "scheduler_raw_lockstep": {
+            "ThreadScheduler[0_0_2]_breakdown_etc": 3135673,
+            "ThreadScheduler[0_0_2]_breakdown_run": 228364,
+            "ThreadScheduler[0_0_2]_breakdown_dma": 9452,
+            "Logic[0_0_2]_active_tasklets_1": 2511717,
+            "Logic[0_0_2]_active_tasklets_0": 861772
+          },
+          "tasklets": [
+            {
+              "tasklet": 0,
+              "assigned": 2500,
+              "examined": 2500,
+              "eligible": 6,
+              "distance_computations": 6,
+              "completion_cycles": null,
+              "day_dma_bytes": 10000,
+              "size_dma_bytes": 0,
+              "tag_dma_bytes": 0,
+              "vector_dma_bytes": 3072
+            }
+          ],
+          "tasklet_stats_source": "single-tasklet DPU counters"
+        },
+        {
+          "dpu": 3,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 8,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 0,
+          "tag_dma_bytes": 0,
+          "vector_dma_bytes": 4096,
+          "logic_cycles": 3373489,
+          "issued_instructions": 305752,
+          "memory_controller_cycles": 20240934,
+          "mram_read_bytes": 14096,
+          "lockstep_logic_cycles": 3373489,
+          "lockstep_memory_cycles": 20240934,
+          "neighbors": [
+            {
+              "position": 366,
+              "base_id": 7866,
+              "squared_l2": 146622.0
+            },
+            {
+              "position": 1098,
+              "base_id": 8598,
+              "squared_l2": 161110.0
+            },
+            {
+              "position": 2122,
+              "base_id": 9622,
+              "squared_l2": 164173.0
+            },
+            {
+              "position": 1232,
+              "base_id": 8732,
+              "squared_l2": 172327.0
+            },
+            {
+              "position": 823,
+              "base_id": 8323,
+              "squared_l2": 373107.0
+            }
+          ],
+          "wram": {
+            "linked_bytes": 52544,
+            "capacity_bytes": 131072,
+            "static_data_bytes": 3196,
+            "reserved_stack_bytes": 49152,
+            "runtime_alignment_and_cache_bytes": 196,
+            "dma_buffer_bytes": 2048,
+            "stack_high_water_bytes": null
+          },
+          "tasklet_count": 1,
+          "issued_ipc": 0.09063376225622789,
+          "scheduler_raw_lockstep": {
+            "ThreadScheduler[0_0_3]_breakdown_etc": 3057534,
+            "ThreadScheduler[0_0_3]_breakdown_run": 305752,
+            "ThreadScheduler[0_0_3]_breakdown_dma": 10203,
+            "Logic[0_0_3]_active_tasklets_1": 3362963,
+            "Logic[0_0_3]_active_tasklets_0": 10526
+          },
+          "tasklets": [
+            {
+              "tasklet": 0,
+              "assigned": 2500,
+              "examined": 2500,
+              "eligible": 8,
+              "distance_computations": 8,
+              "completion_cycles": null,
+              "day_dma_bytes": 10000,
+              "size_dma_bytes": 0,
+              "tag_dma_bytes": 0,
+              "vector_dma_bytes": 4096
+            }
+          ],
+          "tasklet_stats_source": "single-tasklet DPU counters"
+        }
+      ],
+      "neighbors": [
+        {
+          "base_id": 719,
+          "squared_l2": 112688.0
+        },
+        {
+          "base_id": 7866,
+          "squared_l2": 146622.0
+        },
+        {
+          "base_id": 8598,
+          "squared_l2": 161110.0
+        },
+        {
+          "base_id": 9622,
+          "squared_l2": 164173.0
+        },
+        {
+          "base_id": 8732,
+          "squared_l2": 172327.0
+        }
+      ],
+      "tasklet_count": 1,
+      "reused": true,
+      "cpu_reference_correct": true,
+      "speedup": 1.0,
+      "tasklet_diagnostics": false
+    },
+    {
+      "dpu_count": 4,
+      "tasklet_count": 2,
+      "partition": "contiguous",
+      "k": 5,
+      "filters": {
+        "day": [
+          9490,
+          null
+        ],
+        "size": [
+          null,
+          null
+        ],
+        "all_tags": 0,
+        "any_tags": 0
+      },
+      "tasklet_diagnostics": false,
+      "cpu_reference_correct": true,
+      "simulator_process_wall_seconds": 85.52806500499719,
+      "logical_host_payload_bytes": {
+        "initial_database": 5240000,
+        "query": 2192,
+        "output": 288
+      },
+      "global": {
+        "eligible": 21,
+        "max_logic_cycles": 2546111,
+        "mean_logic_cycles": 1654809.5,
+        "min_logic_cycles": 601636,
+        "issued_instructions": 876427,
+        "load_balancing_efficiency": 0.6499361182603587,
+        "completion_weighted_issued_ipc": 0.13240602619213873,
+        "mram_read_bytes": 50752,
+        "wram_linked_bytes_per_dpu": 54760
+      },
+      "per_dpu": [
+        {
+          "dpu": 0,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 5,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 0,
+          "tag_dma_bytes": 0,
+          "vector_dma_bytes": 2560,
+          "logic_cycles": 2111481,
+          "issued_instructions": 208331,
+          "memory_controller_cycles": 12668886,
+          "mram_read_bytes": 12560,
+          "lockstep_logic_cycles": 2546111,
+          "lockstep_memory_cycles": 15276666,
+          "neighbors": [
+            {
+              "position": 719,
+              "base_id": 719,
+              "squared_l2": 112688.0
+            },
+            {
+              "position": 4,
+              "base_id": 4,
+              "squared_l2": 191596.0
+            },
+            {
+              "position": 1095,
+              "base_id": 1095,
+              "squared_l2": 402979.0
+            },
+            {
+              "position": 421,
+              "base_id": 421,
+              "squared_l2": 422020.0
+            },
+            {
+              "position": 36,
+              "base_id": 36,
+              "squared_l2": 453294.0
+            }
+          ],
+          "tasklet_count": 2,
+          "wram": {
+            "linked_bytes": 54760,
+            "capacity_bytes": 131072,
+            "static_data_bytes": 5416,
+            "reserved_stack_bytes": 49152,
+            "runtime_alignment_and_cache_bytes": 192,
+            "dma_buffer_bytes": 4096,
+            "stack_high_water_bytes": null
+          },
+          "scheduler_raw_lockstep": {
+            "ThreadScheduler[0_0_0]_breakdown_etc": 2326944,
+            "ThreadScheduler[0_0_0]_breakdown_run": 208331,
+            "ThreadScheduler[0_0_0]_breakdown_dma": 8716,
+            "Logic[0_0_0]_active_tasklets_2": 183030,
+            "Logic[0_0_0]_active_tasklets_0": 442030,
+            "Logic[0_0_0]_active_tasklets_1": 1921051
+          },
+          "issued_ipc": 0.09866581797326142,
+          "tasklet_stats_source": "assignment only (diagnostics disabled)",
+          "tasklets": [
+            {
+              "tasklet": 0,
+              "assigned": 1250,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 1,
+              "assigned": 1250,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            }
+          ]
+        },
+        {
+          "dpu": 1,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 2,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 0,
+          "tag_dma_bytes": 0,
+          "vector_dma_bytes": 1024,
+          "logic_cycles": 601636,
+          "issued_instructions": 105685,
+          "memory_controller_cycles": 3609816,
+          "mram_read_bytes": 11024,
+          "lockstep_logic_cycles": 2546111,
+          "lockstep_memory_cycles": 15276666,
+          "neighbors": [
+            {
+              "position": 1771,
+              "base_id": 4271,
+              "squared_l2": 356356.0
+            },
+            {
+              "position": 65,
+              "base_id": 2565,
+              "squared_l2": 375633.0
+            }
+          ],
+          "tasklet_count": 2,
+          "wram": {
+            "linked_bytes": 54760,
+            "capacity_bytes": 131072,
+            "static_data_bytes": 5416,
+            "reserved_stack_bytes": 49152,
+            "runtime_alignment_and_cache_bytes": 192,
+            "dma_buffer_bytes": 4096,
+            "stack_high_water_bytes": null
+          },
+          "scheduler_raw_lockstep": {
+            "ThreadScheduler[0_0_1]_breakdown_etc": 2432092,
+            "ThreadScheduler[0_0_1]_breakdown_run": 105685,
+            "ThreadScheduler[0_0_1]_breakdown_dma": 7328,
+            "Logic[0_0_1]_active_tasklets_2": 560290,
+            "Logic[0_0_1]_active_tasklets_0": 1946137,
+            "Logic[0_0_1]_active_tasklets_1": 39684
+          },
+          "issued_ipc": 0.17566269305693144,
+          "tasklet_stats_source": "assignment only (diagnostics disabled)",
+          "tasklets": [
+            {
+              "tasklet": 0,
+              "assigned": 1250,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 1,
+              "assigned": 1250,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            }
+          ]
+        },
+        {
+          "dpu": 2,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 6,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 0,
+          "tag_dma_bytes": 0,
+          "vector_dma_bytes": 3072,
+          "logic_cycles": 1360010,
+          "issued_instructions": 242452,
+          "memory_controller_cycles": 8160060,
+          "mram_read_bytes": 13072,
+          "lockstep_logic_cycles": 2546111,
+          "lockstep_memory_cycles": 15276666,
+          "neighbors": [
+            {
+              "position": 1903,
+              "base_id": 6903,
+              "squared_l2": 173742.0
+            },
+            {
+              "position": 2344,
+              "base_id": 7344,
+              "squared_l2": 186639.0
+            },
+            {
+              "position": 303,
+              "base_id": 5303,
+              "squared_l2": 188564.0
+            },
+            {
+              "position": 1737,
+              "base_id": 6737,
+              "squared_l2": 297717.0
+            },
+            {
+              "position": 474,
+              "base_id": 5474,
+              "squared_l2": 332301.0
+            }
+          ],
+          "tasklet_count": 2,
+          "wram": {
+            "linked_bytes": 54760,
+            "capacity_bytes": 131072,
+            "static_data_bytes": 5416,
+            "reserved_stack_bytes": 49152,
+            "runtime_alignment_and_cache_bytes": 192,
+            "dma_buffer_bytes": 4096,
+            "stack_high_water_bytes": null
+          },
+          "scheduler_raw_lockstep": {
+            "ThreadScheduler[0_0_2]_breakdown_dma": 8760,
+            "ThreadScheduler[0_0_2]_breakdown_etc": 2282734,
+            "ThreadScheduler[0_0_2]_breakdown_run": 242452,
+            "Logic[0_0_2]_active_tasklets_1": 50793,
+            "Logic[0_0_2]_active_tasklets_2": 1295773,
+            "Logic[0_0_2]_active_tasklets_0": 1199545
+          },
+          "issued_ipc": 0.17827221858662803,
+          "tasklet_stats_source": "assignment only (diagnostics disabled)",
+          "tasklets": [
+            {
+              "tasklet": 0,
+              "assigned": 1250,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 1,
+              "assigned": 1250,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            }
+          ]
+        },
+        {
+          "dpu": 3,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 8,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 0,
+          "tag_dma_bytes": 0,
+          "vector_dma_bytes": 4096,
+          "logic_cycles": 2546111,
+          "issued_instructions": 319959,
+          "memory_controller_cycles": 15276666,
+          "mram_read_bytes": 14096,
+          "lockstep_logic_cycles": 2546111,
+          "lockstep_memory_cycles": 15276666,
+          "neighbors": [
+            {
+              "position": 366,
+              "base_id": 7866,
+              "squared_l2": 146622.0
+            },
+            {
+              "position": 1098,
+              "base_id": 8598,
+              "squared_l2": 161110.0
+            },
+            {
+              "position": 2122,
+              "base_id": 9622,
+              "squared_l2": 164173.0
+            },
+            {
+              "position": 1232,
+              "base_id": 8732,
+              "squared_l2": 172327.0
+            },
+            {
+              "position": 823,
+              "base_id": 8323,
+              "squared_l2": 373107.0
+            }
+          ],
+          "tasklet_count": 2,
+          "wram": {
+            "linked_bytes": 54760,
+            "capacity_bytes": 131072,
+            "static_data_bytes": 5416,
+            "reserved_stack_bytes": 49152,
+            "runtime_alignment_and_cache_bytes": 192,
+            "dma_buffer_bytes": 4096,
+            "stack_high_water_bytes": null
+          },
+          "scheduler_raw_lockstep": {
+            "ThreadScheduler[0_0_3]_breakdown_dma": 9536,
+            "ThreadScheduler[0_0_3]_breakdown_etc": 2194177,
+            "ThreadScheduler[0_0_3]_breakdown_run": 319959,
+            "Logic[0_0_3]_active_tasklets_1": 1567736,
+            "Logic[0_0_3]_active_tasklets_2": 953306,
+            "Logic[0_0_3]_active_tasklets_0": 25069
+          },
+          "issued_ipc": 0.12566577026688938,
+          "tasklet_stats_source": "assignment only (diagnostics disabled)",
+          "tasklets": [
+            {
+              "tasklet": 0,
+              "assigned": 1250,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 1,
+              "assigned": 1250,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            }
+          ]
+        }
+      ],
+      "neighbors": [
+        {
+          "base_id": 719,
+          "squared_l2": 112688.0
+        },
+        {
+          "base_id": 7866,
+          "squared_l2": 146622.0
+        },
+        {
+          "base_id": 8598,
+          "squared_l2": 161110.0
+        },
+        {
+          "base_id": 9622,
+          "squared_l2": 164173.0
+        },
+        {
+          "base_id": 8732,
+          "squared_l2": 172327.0
+        }
+      ],
+      "speedup": 1.3249575529110869,
+      "reused": false
+    },
+    {
+      "dpu_count": 4,
+      "tasklet_count": 4,
+      "partition": "contiguous",
+      "k": 5,
+      "filters": {
+        "day": [
+          9490,
+          null
+        ],
+        "size": [
+          null,
+          null
+        ],
+        "all_tags": 0,
+        "any_tags": 0
+      },
+      "tasklet_diagnostics": false,
+      "cpu_reference_correct": true,
+      "simulator_process_wall_seconds": 74.73675041900424,
+      "logical_host_payload_bytes": {
+        "initial_database": 5240000,
+        "query": 2192,
+        "output": 288
+      },
+      "global": {
+        "eligible": 21,
+        "max_logic_cycles": 1656627,
+        "mean_logic_cycles": 1168588.25,
+        "min_logic_cycles": 509167,
+        "issued_instructions": 878797,
+        "load_balancing_efficiency": 0.7054021514800858,
+        "completion_weighted_issued_ipc": 0.18800398686192507,
+        "mram_read_bytes": 50752,
+        "wram_linked_bytes_per_dpu": 59000
+      },
+      "per_dpu": [
+        {
+          "dpu": 0,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 5,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 0,
+          "tag_dma_bytes": 0,
+          "vector_dma_bytes": 2560,
+          "logic_cycles": 1241648,
+          "issued_instructions": 208951,
+          "memory_controller_cycles": 7449888,
+          "mram_read_bytes": 12560,
+          "lockstep_logic_cycles": 1656627,
+          "lockstep_memory_cycles": 9939762,
+          "neighbors": [
+            {
+              "position": 719,
+              "base_id": 719,
+              "squared_l2": 112688.0
+            },
+            {
+              "position": 4,
+              "base_id": 4,
+              "squared_l2": 191596.0
+            },
+            {
+              "position": 1095,
+              "base_id": 1095,
+              "squared_l2": 402979.0
+            },
+            {
+              "position": 421,
+              "base_id": 421,
+              "squared_l2": 422020.0
+            },
+            {
+              "position": 36,
+              "base_id": 36,
+              "squared_l2": 453294.0
+            }
+          ],
+          "tasklet_count": 4,
+          "wram": {
+            "linked_bytes": 59000,
+            "capacity_bytes": 131072,
+            "static_data_bytes": 9656,
+            "reserved_stack_bytes": 49152,
+            "runtime_alignment_and_cache_bytes": 192,
+            "dma_buffer_bytes": 8192,
+            "stack_high_water_bytes": null
+          },
+          "scheduler_raw_lockstep": {
+            "ThreadScheduler[0_0_0]_breakdown_etc": 1437568,
+            "ThreadScheduler[0_0_0]_breakdown_run": 208951,
+            "ThreadScheduler[0_0_0]_breakdown_dma": 7590,
+            "Logic[0_0_0]_active_tasklets_1": 370062,
+            "Logic[0_0_0]_active_tasklets_2": 774602,
+            "Logic[0_0_0]_active_tasklets_3": 4429,
+            "Logic[0_0_0]_active_tasklets_4": 89394,
+            "Logic[0_0_0]_active_tasklets_0": 418140
+          },
+          "issued_ipc": 0.16828521448913059,
+          "tasklet_stats_source": "assignment only (diagnostics disabled)",
+          "tasklets": [
+            {
+              "tasklet": 0,
+              "assigned": 626,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 1,
+              "assigned": 626,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 2,
+              "assigned": 624,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 3,
+              "assigned": 624,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            }
+          ]
+        },
+        {
+          "dpu": 1,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 2,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 0,
+          "tag_dma_bytes": 0,
+          "vector_dma_bytes": 1024,
+          "logic_cycles": 509167,
+          "issued_instructions": 106133,
+          "memory_controller_cycles": 3055002,
+          "mram_read_bytes": 11024,
+          "lockstep_logic_cycles": 1656627,
+          "lockstep_memory_cycles": 9939762,
+          "neighbors": [
+            {
+              "position": 1771,
+              "base_id": 4271,
+              "squared_l2": 356356.0
+            },
+            {
+              "position": 65,
+              "base_id": 2565,
+              "squared_l2": 375633.0
+            }
+          ],
+          "tasklet_count": 4,
+          "wram": {
+            "linked_bytes": 59000,
+            "capacity_bytes": 131072,
+            "static_data_bytes": 9656,
+            "reserved_stack_bytes": 49152,
+            "runtime_alignment_and_cache_bytes": 192,
+            "dma_buffer_bytes": 8192,
+            "stack_high_water_bytes": null
+          },
+          "scheduler_raw_lockstep": {
+            "ThreadScheduler[0_0_1]_breakdown_etc": 1542115,
+            "ThreadScheduler[0_0_1]_breakdown_run": 106133,
+            "ThreadScheduler[0_0_1]_breakdown_dma": 6222,
+            "Logic[0_0_1]_active_tasklets_2": 377404,
+            "Logic[0_0_1]_active_tasklets_3": 5995,
+            "Logic[0_0_1]_active_tasklets_4": 88084,
+            "Logic[0_0_1]_active_tasklets_0": 1149917,
+            "Logic[0_0_1]_active_tasklets_1": 35227
+          },
+          "issued_ipc": 0.20844438072380966,
+          "tasklet_stats_source": "assignment only (diagnostics disabled)",
+          "tasklets": [
+            {
+              "tasklet": 0,
+              "assigned": 626,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 1,
+              "assigned": 626,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 2,
+              "assigned": 624,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 3,
+              "assigned": 624,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            }
+          ]
+        },
+        {
+          "dpu": 2,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 6,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 0,
+          "tag_dma_bytes": 0,
+          "vector_dma_bytes": 3072,
+          "logic_cycles": 1266911,
+          "issued_instructions": 242851,
+          "memory_controller_cycles": 7601466,
+          "mram_read_bytes": 13072,
+          "lockstep_logic_cycles": 1656627,
+          "lockstep_memory_cycles": 9939762,
+          "neighbors": [
+            {
+              "position": 1903,
+              "base_id": 6903,
+              "squared_l2": 173742.0
+            },
+            {
+              "position": 2344,
+              "base_id": 7344,
+              "squared_l2": 186639.0
+            },
+            {
+              "position": 303,
+              "base_id": 5303,
+              "squared_l2": 188564.0
+            },
+            {
+              "position": 1737,
+              "base_id": 6737,
+              "squared_l2": 297717.0
+            },
+            {
+              "position": 474,
+              "base_id": 5474,
+              "squared_l2": 332301.0
+            }
+          ],
+          "tasklet_count": 4,
+          "wram": {
+            "linked_bytes": 59000,
+            "capacity_bytes": 131072,
+            "static_data_bytes": 9656,
+            "reserved_stack_bytes": 49152,
+            "runtime_alignment_and_cache_bytes": 192,
+            "dma_buffer_bytes": 8192,
+            "stack_high_water_bytes": null
+          },
+          "scheduler_raw_lockstep": {
+            "ThreadScheduler[0_0_2]_breakdown_dma": 7480,
+            "ThreadScheduler[0_0_2]_breakdown_etc": 1402923,
+            "ThreadScheduler[0_0_2]_breakdown_run": 242851,
+            "Logic[0_0_2]_active_tasklets_2": 388323,
+            "Logic[0_0_2]_active_tasklets_3": 372039,
+            "Logic[0_0_2]_active_tasklets_4": 87943,
+            "Logic[0_0_2]_active_tasklets_0": 393732,
+            "Logic[0_0_2]_active_tasklets_1": 414590
+          },
+          "issued_ipc": 0.1916874981746942,
+          "tasklet_stats_source": "assignment only (diagnostics disabled)",
+          "tasklets": [
+            {
+              "tasklet": 0,
+              "assigned": 626,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 1,
+              "assigned": 626,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 2,
+              "assigned": 624,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 3,
+              "assigned": 624,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            }
+          ]
+        },
+        {
+          "dpu": 3,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 8,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 0,
+          "tag_dma_bytes": 0,
+          "vector_dma_bytes": 4096,
+          "logic_cycles": 1656627,
+          "issued_instructions": 320862,
+          "memory_controller_cycles": 9939762,
+          "mram_read_bytes": 14096,
+          "lockstep_logic_cycles": 1656627,
+          "lockstep_memory_cycles": 9939762,
+          "neighbors": [
+            {
+              "position": 366,
+              "base_id": 7866,
+              "squared_l2": 146622.0
+            },
+            {
+              "position": 1098,
+              "base_id": 8598,
+              "squared_l2": 161110.0
+            },
+            {
+              "position": 2122,
+              "base_id": 9622,
+              "squared_l2": 164173.0
+            },
+            {
+              "position": 1232,
+              "base_id": 8732,
+              "squared_l2": 172327.0
+            },
+            {
+              "position": 823,
+              "base_id": 8323,
+              "squared_l2": 373107.0
+            }
+          ],
+          "tasklet_count": 4,
+          "wram": {
+            "linked_bytes": 59000,
+            "capacity_bytes": 131072,
+            "static_data_bytes": 9656,
+            "reserved_stack_bytes": 49152,
+            "runtime_alignment_and_cache_bytes": 192,
+            "dma_buffer_bytes": 8192,
+            "stack_high_water_bytes": null
+          },
+          "scheduler_raw_lockstep": {
+            "ThreadScheduler[0_0_3]_breakdown_etc": 1311022,
+            "ThreadScheduler[0_0_3]_breakdown_run": 320862,
+            "ThreadScheduler[0_0_3]_breakdown_dma": 8030,
+            "Logic[0_0_3]_active_tasklets_2": 378156,
+            "Logic[0_0_3]_active_tasklets_3": 35372,
+            "Logic[0_0_3]_active_tasklets_4": 466130,
+            "Logic[0_0_3]_active_tasklets_0": 17749,
+            "Logic[0_0_3]_active_tasklets_1": 759220
+          },
+          "issued_ipc": 0.19368391315606953,
+          "tasklet_stats_source": "assignment only (diagnostics disabled)",
+          "tasklets": [
+            {
+              "tasklet": 0,
+              "assigned": 626,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 1,
+              "assigned": 626,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 2,
+              "assigned": 624,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 3,
+              "assigned": 624,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            }
+          ]
+        }
+      ],
+      "neighbors": [
+        {
+          "base_id": 719,
+          "squared_l2": 112688.0
+        },
+        {
+          "base_id": 7866,
+          "squared_l2": 146622.0
+        },
+        {
+          "base_id": 8598,
+          "squared_l2": 161110.0
+        },
+        {
+          "base_id": 9622,
+          "squared_l2": 164173.0
+        },
+        {
+          "base_id": 8732,
+          "squared_l2": 172327.0
+        }
+      ],
+      "speedup": 2.036360025521738,
+      "reused": false
+    },
+    {
+      "dpu_count": 4,
+      "tasklet_count": 8,
+      "partition": "contiguous",
+      "k": 5,
+      "filters": {
+        "day": [
+          9490,
+          null
+        ],
+        "size": [
+          null,
+          null
+        ],
+        "all_tags": 0,
+        "any_tags": 0
+      },
+      "tasklet_diagnostics": false,
+      "cpu_reference_correct": true,
+      "simulator_process_wall_seconds": 53.74008542399679,
+      "logical_host_payload_bytes": {
+        "initial_database": 5240000,
+        "query": 2192,
+        "output": 288
+      },
+      "global": {
+        "eligible": 21,
+        "max_logic_cycles": 1230734,
+        "mean_logic_cycles": 833865.0,
+        "min_logic_cycles": 467653,
+        "issued_instructions": 883233,
+        "load_balancing_efficiency": 0.6775347069309859,
+        "completion_weighted_issued_ipc": 0.26480095698944073,
+        "mram_read_bytes": 50752,
+        "wram_linked_bytes_per_dpu": 67480
+      },
+      "per_dpu": [
+        {
+          "dpu": 0,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 5,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 0,
+          "tag_dma_bytes": 0,
+          "vector_dma_bytes": 2560,
+          "logic_cycles": 797861,
+          "issued_instructions": 210060,
+          "memory_controller_cycles": 4787166,
+          "mram_read_bytes": 12560,
+          "lockstep_logic_cycles": 1230734,
+          "lockstep_memory_cycles": 7384404,
+          "neighbors": [
+            {
+              "position": 719,
+              "base_id": 719,
+              "squared_l2": 112688.0
+            },
+            {
+              "position": 4,
+              "base_id": 4,
+              "squared_l2": 191596.0
+            },
+            {
+              "position": 1095,
+              "base_id": 1095,
+              "squared_l2": 402979.0
+            },
+            {
+              "position": 421,
+              "base_id": 421,
+              "squared_l2": 422020.0
+            },
+            {
+              "position": 36,
+              "base_id": 36,
+              "squared_l2": 453294.0
+            }
+          ],
+          "tasklet_count": 8,
+          "wram": {
+            "linked_bytes": 67480,
+            "capacity_bytes": 131072,
+            "static_data_bytes": 18136,
+            "reserved_stack_bytes": 49152,
+            "runtime_alignment_and_cache_bytes": 192,
+            "dma_buffer_bytes": 16384,
+            "stack_high_water_bytes": null
+          },
+          "scheduler_raw_lockstep": {
+            "ThreadScheduler[0_0_0]_breakdown_etc": 1005271,
+            "ThreadScheduler[0_0_0]_breakdown_run": 210060,
+            "ThreadScheduler[0_0_0]_breakdown_dma": 4723,
+            "Logic[0_0_0]_active_tasklets_7": 3905,
+            "Logic[0_0_0]_active_tasklets_8": 37225,
+            "Logic[0_0_0]_active_tasklets_3": 22673,
+            "Logic[0_0_0]_active_tasklets_5": 750,
+            "Logic[0_0_0]_active_tasklets_6": 777,
+            "Logic[0_0_0]_active_tasklets_1": 340499,
+            "Logic[0_0_0]_active_tasklets_2": 4929,
+            "Logic[0_0_0]_active_tasklets_4": 375659,
+            "Logic[0_0_0]_active_tasklets_0": 444317
+          },
+          "issued_ipc": 0.2632789420713633,
+          "tasklet_stats_source": "assignment only (diagnostics disabled)",
+          "tasklets": [
+            {
+              "tasklet": 0,
+              "assigned": 314,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 1,
+              "assigned": 314,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 2,
+              "assigned": 312,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 3,
+              "assigned": 312,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 4,
+              "assigned": 312,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 5,
+              "assigned": 312,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 6,
+              "assigned": 312,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 7,
+              "assigned": 312,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            }
+          ]
+        },
+        {
+          "dpu": 1,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 2,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 0,
+          "tag_dma_bytes": 0,
+          "vector_dma_bytes": 1024,
+          "logic_cycles": 467653,
+          "issued_instructions": 107199,
+          "memory_controller_cycles": 2805918,
+          "mram_read_bytes": 11024,
+          "lockstep_logic_cycles": 1230734,
+          "lockstep_memory_cycles": 7384404,
+          "neighbors": [
+            {
+              "position": 1771,
+              "base_id": 4271,
+              "squared_l2": 356356.0
+            },
+            {
+              "position": 65,
+              "base_id": 2565,
+              "squared_l2": 375633.0
+            }
+          ],
+          "tasklet_count": 8,
+          "wram": {
+            "linked_bytes": 67480,
+            "capacity_bytes": 131072,
+            "static_data_bytes": 18136,
+            "reserved_stack_bytes": 49152,
+            "runtime_alignment_and_cache_bytes": 192,
+            "dma_buffer_bytes": 16384,
+            "stack_high_water_bytes": null
+          },
+          "scheduler_raw_lockstep": {
+            "ThreadScheduler[0_0_1]_breakdown_etc": 1112535,
+            "ThreadScheduler[0_0_1]_breakdown_run": 107199,
+            "ThreadScheduler[0_0_1]_breakdown_dma": 3676,
+            "Logic[0_0_1]_active_tasklets_1": 36639,
+            "Logic[0_0_1]_active_tasklets_2": 377630,
+            "Logic[0_0_1]_active_tasklets_0": 770781,
+            "Logic[0_0_1]_active_tasklets_6": 806,
+            "Logic[0_0_1]_active_tasklets_7": 4441,
+            "Logic[0_0_1]_active_tasklets_3": 974,
+            "Logic[0_0_1]_active_tasklets_4": 1185,
+            "Logic[0_0_1]_active_tasklets_5": 765,
+            "Logic[0_0_1]_active_tasklets_8": 37513
+          },
+          "issued_ipc": 0.22922765383735377,
+          "tasklet_stats_source": "assignment only (diagnostics disabled)",
+          "tasklets": [
+            {
+              "tasklet": 0,
+              "assigned": 314,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 1,
+              "assigned": 314,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 2,
+              "assigned": 312,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 3,
+              "assigned": 312,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 4,
+              "assigned": 312,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 5,
+              "assigned": 312,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 6,
+              "assigned": 312,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 7,
+              "assigned": 312,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            }
+          ]
+        },
+        {
+          "dpu": 2,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 6,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 0,
+          "tag_dma_bytes": 0,
+          "vector_dma_bytes": 3072,
+          "logic_cycles": 839212,
+          "issued_instructions": 244061,
+          "memory_controller_cycles": 5035272,
+          "mram_read_bytes": 13072,
+          "lockstep_logic_cycles": 1230734,
+          "lockstep_memory_cycles": 7384404,
+          "neighbors": [
+            {
+              "position": 1903,
+              "base_id": 6903,
+              "squared_l2": 173742.0
+            },
+            {
+              "position": 2344,
+              "base_id": 7344,
+              "squared_l2": 186639.0
+            },
+            {
+              "position": 303,
+              "base_id": 5303,
+              "squared_l2": 188564.0
+            },
+            {
+              "position": 1737,
+              "base_id": 6737,
+              "squared_l2": 297717.0
+            },
+            {
+              "position": 474,
+              "base_id": 5474,
+              "squared_l2": 332301.0
+            }
+          ],
+          "tasklet_count": 8,
+          "wram": {
+            "linked_bytes": 67480,
+            "capacity_bytes": 131072,
+            "static_data_bytes": 18136,
+            "reserved_stack_bytes": 49152,
+            "runtime_alignment_and_cache_bytes": 192,
+            "dma_buffer_bytes": 16384,
+            "stack_high_water_bytes": null
+          },
+          "scheduler_raw_lockstep": {
+            "ThreadScheduler[0_0_2]_breakdown_etc": 961660,
+            "ThreadScheduler[0_0_2]_breakdown_run": 244061,
+            "ThreadScheduler[0_0_2]_breakdown_dma": 4161,
+            "Logic[0_0_2]_active_tasklets_3": 10026,
+            "Logic[0_0_2]_active_tasklets_6": 941,
+            "Logic[0_0_2]_active_tasklets_8": 36223,
+            "Logic[0_0_2]_active_tasklets_1": 398270,
+            "Logic[0_0_2]_active_tasklets_4": 4714,
+            "Logic[0_0_2]_active_tasklets_5": 358663,
+            "Logic[0_0_2]_active_tasklets_0": 412756,
+            "Logic[0_0_2]_active_tasklets_7": 5133,
+            "Logic[0_0_2]_active_tasklets_2": 4008
+          },
+          "issued_ipc": 0.2908216279080852,
+          "tasklet_stats_source": "assignment only (diagnostics disabled)",
+          "tasklets": [
+            {
+              "tasklet": 0,
+              "assigned": 314,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 1,
+              "assigned": 314,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 2,
+              "assigned": 312,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 3,
+              "assigned": 312,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 4,
+              "assigned": 312,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 5,
+              "assigned": 312,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 6,
+              "assigned": 312,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 7,
+              "assigned": 312,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            }
+          ]
+        },
+        {
+          "dpu": 3,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 8,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 0,
+          "tag_dma_bytes": 0,
+          "vector_dma_bytes": 4096,
+          "logic_cycles": 1230734,
+          "issued_instructions": 321913,
+          "memory_controller_cycles": 7384404,
+          "mram_read_bytes": 14096,
+          "lockstep_logic_cycles": 1230734,
+          "lockstep_memory_cycles": 7384404,
+          "neighbors": [
+            {
+              "position": 366,
+              "base_id": 7866,
+              "squared_l2": 146622.0
+            },
+            {
+              "position": 1098,
+              "base_id": 8598,
+              "squared_l2": 161110.0
+            },
+            {
+              "position": 2122,
+              "base_id": 9622,
+              "squared_l2": 164173.0
+            },
+            {
+              "position": 1232,
+              "base_id": 8732,
+              "squared_l2": 172327.0
+            },
+            {
+              "position": 823,
+              "base_id": 8323,
+              "squared_l2": 373107.0
+            }
+          ],
+          "tasklet_count": 8,
+          "wram": {
+            "linked_bytes": 67480,
+            "capacity_bytes": 131072,
+            "static_data_bytes": 18136,
+            "reserved_stack_bytes": 49152,
+            "runtime_alignment_and_cache_bytes": 192,
+            "dma_buffer_bytes": 16384,
+            "stack_high_water_bytes": null
+          },
+          "scheduler_raw_lockstep": {
+            "ThreadScheduler[0_0_3]_breakdown_dma": 4765,
+            "ThreadScheduler[0_0_3]_breakdown_etc": 844727,
+            "ThreadScheduler[0_0_3]_breakdown_run": 321913,
+            "Logic[0_0_3]_active_tasklets_3": 6920,
+            "Logic[0_0_3]_active_tasklets_5": 7177,
+            "Logic[0_0_3]_active_tasklets_0": 60098,
+            "Logic[0_0_3]_active_tasklets_6": 337181,
+            "Logic[0_0_3]_active_tasklets_8": 37081,
+            "Logic[0_0_3]_active_tasklets_1": 759006,
+            "Logic[0_0_3]_active_tasklets_4": 8592,
+            "Logic[0_0_3]_active_tasklets_7": 5173,
+            "Logic[0_0_3]_active_tasklets_2": 9506
+          },
+          "issued_ipc": 0.2615617997065166,
+          "tasklet_stats_source": "assignment only (diagnostics disabled)",
+          "tasklets": [
+            {
+              "tasklet": 0,
+              "assigned": 314,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 1,
+              "assigned": 314,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 2,
+              "assigned": 312,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 3,
+              "assigned": 312,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 4,
+              "assigned": 312,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 5,
+              "assigned": 312,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 6,
+              "assigned": 312,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 7,
+              "assigned": 312,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            }
+          ]
+        }
+      ],
+      "neighbors": [
+        {
+          "base_id": 719,
+          "squared_l2": 112688.0
+        },
+        {
+          "base_id": 7866,
+          "squared_l2": 146622.0
+        },
+        {
+          "base_id": 8598,
+          "squared_l2": 161110.0
+        },
+        {
+          "base_id": 9622,
+          "squared_l2": 164173.0
+        },
+        {
+          "base_id": 8732,
+          "squared_l2": 172327.0
+        }
+      ],
+      "speedup": 2.741038274720614,
+      "reused": false
+    },
+    {
+      "dpu_count": 4,
+      "tasklet_count": 16,
+      "partition": "contiguous",
+      "k": 5,
+      "filters": {
+        "day": [
+          9490,
+          null
+        ],
+        "size": [
+          null,
+          null
+        ],
+        "all_tags": 0,
+        "any_tags": 0
+      },
+      "tasklet_diagnostics": false,
+      "cpu_reference_correct": true,
+      "simulator_process_wall_seconds": 62.13602553900273,
+      "logical_host_payload_bytes": {
+        "initial_database": 5240000,
+        "query": 2192,
+        "output": 288
+      },
+      "global": {
+        "eligible": 21,
+        "max_logic_cycles": 1231715,
+        "mean_logic_cycles": 738070.5,
+        "min_logic_cycles": 456861,
+        "issued_instructions": 891861,
+        "load_balancing_efficiency": 0.5992218167352026,
+        "completion_weighted_issued_ipc": 0.30209207656992115,
+        "mram_read_bytes": 50752,
+        "wram_linked_bytes_per_dpu": 84440
+      },
+      "per_dpu": [
+        {
+          "dpu": 0,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 5,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 0,
+          "tag_dma_bytes": 0,
+          "vector_dma_bytes": 2560,
+          "logic_cycles": 797082,
+          "issued_instructions": 212188,
+          "memory_controller_cycles": 4782492,
+          "mram_read_bytes": 12560,
+          "lockstep_logic_cycles": 1231715,
+          "lockstep_memory_cycles": 7390290,
+          "neighbors": [
+            {
+              "position": 719,
+              "base_id": 719,
+              "squared_l2": 112688.0
+            },
+            {
+              "position": 4,
+              "base_id": 4,
+              "squared_l2": 191596.0
+            },
+            {
+              "position": 1095,
+              "base_id": 1095,
+              "squared_l2": 402979.0
+            },
+            {
+              "position": 421,
+              "base_id": 421,
+              "squared_l2": 422020.0
+            },
+            {
+              "position": 36,
+              "base_id": 36,
+              "squared_l2": 453294.0
+            }
+          ],
+          "tasklet_count": 16,
+          "wram": {
+            "linked_bytes": 84440,
+            "capacity_bytes": 131072,
+            "static_data_bytes": 35096,
+            "reserved_stack_bytes": 49152,
+            "runtime_alignment_and_cache_bytes": 192,
+            "dma_buffer_bytes": 32768,
+            "stack_high_water_bytes": null
+          },
+          "scheduler_raw_lockstep": {
+            "ThreadScheduler[0_0_0]_breakdown_dma": 2389,
+            "ThreadScheduler[0_0_0]_breakdown_etc": 1006032,
+            "ThreadScheduler[0_0_0]_breakdown_run": 212188,
+            "Logic[0_0_0]_active_tasklets_5": 596,
+            "Logic[0_0_0]_active_tasklets_8": 615,
+            "Logic[0_0_0]_active_tasklets_10": 639,
+            "Logic[0_0_0]_active_tasklets_1": 346032,
+            "Logic[0_0_0]_active_tasklets_4": 375117,
+            "Logic[0_0_0]_active_tasklets_0": 445866,
+            "Logic[0_0_0]_active_tasklets_6": 625,
+            "Logic[0_0_0]_active_tasklets_9": 640,
+            "Logic[0_0_0]_active_tasklets_12": 1030,
+            "Logic[0_0_0]_active_tasklets_16": 27862,
+            "Logic[0_0_0]_active_tasklets_2": 3605,
+            "Logic[0_0_0]_active_tasklets_3": 22970,
+            "Logic[0_0_0]_active_tasklets_7": 606,
+            "Logic[0_0_0]_active_tasklets_14": 1300,
+            "Logic[0_0_0]_active_tasklets_15": 2633,
+            "Logic[0_0_0]_active_tasklets_11": 710,
+            "Logic[0_0_0]_active_tasklets_13": 869
+          },
+          "issued_ipc": 0.26620598633515746,
+          "tasklet_stats_source": "assignment only (diagnostics disabled)",
+          "tasklets": [
+            {
+              "tasklet": 0,
+              "assigned": 158,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 1,
+              "assigned": 158,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 2,
+              "assigned": 156,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 3,
+              "assigned": 156,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 4,
+              "assigned": 156,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 5,
+              "assigned": 156,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 6,
+              "assigned": 156,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 7,
+              "assigned": 156,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 8,
+              "assigned": 156,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 9,
+              "assigned": 156,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 10,
+              "assigned": 156,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 11,
+              "assigned": 156,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 12,
+              "assigned": 156,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 13,
+              "assigned": 156,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 14,
+              "assigned": 156,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 15,
+              "assigned": 156,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            }
+          ]
+        },
+        {
+          "dpu": 1,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 2,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 0,
+          "tag_dma_bytes": 0,
+          "vector_dma_bytes": 1024,
+          "logic_cycles": 466624,
+          "issued_instructions": 109326,
+          "memory_controller_cycles": 2799744,
+          "mram_read_bytes": 11024,
+          "lockstep_logic_cycles": 1231715,
+          "lockstep_memory_cycles": 7390290,
+          "neighbors": [
+            {
+              "position": 1771,
+              "base_id": 4271,
+              "squared_l2": 356356.0
+            },
+            {
+              "position": 65,
+              "base_id": 2565,
+              "squared_l2": 375633.0
+            }
+          ],
+          "tasklet_count": 16,
+          "wram": {
+            "linked_bytes": 84440,
+            "capacity_bytes": 131072,
+            "static_data_bytes": 35096,
+            "reserved_stack_bytes": 49152,
+            "runtime_alignment_and_cache_bytes": 192,
+            "dma_buffer_bytes": 32768,
+            "stack_high_water_bytes": null
+          },
+          "scheduler_raw_lockstep": {
+            "ThreadScheduler[0_0_1]_breakdown_dma": 1789,
+            "ThreadScheduler[0_0_1]_breakdown_etc": 1110333,
+            "ThreadScheduler[0_0_1]_breakdown_run": 109326,
+            "Logic[0_0_1]_active_tasklets_10": 673,
+            "Logic[0_0_1]_active_tasklets_2": 375708,
+            "Logic[0_0_1]_active_tasklets_3": 1037,
+            "Logic[0_0_1]_active_tasklets_6": 912,
+            "Logic[0_0_1]_active_tasklets_7": 636,
+            "Logic[0_0_1]_active_tasklets_9": 643,
+            "Logic[0_0_1]_active_tasklets_14": 767,
+            "Logic[0_0_1]_active_tasklets_4": 777,
+            "Logic[0_0_1]_active_tasklets_5": 612,
+            "Logic[0_0_1]_active_tasklets_11": 725,
+            "Logic[0_0_1]_active_tasklets_12": 733,
+            "Logic[0_0_1]_active_tasklets_16": 28305,
+            "Logic[0_0_1]_active_tasklets_1": 40955,
+            "Logic[0_0_1]_active_tasklets_0": 775479,
+            "Logic[0_0_1]_active_tasklets_8": 688,
+            "Logic[0_0_1]_active_tasklets_13": 775,
+            "Logic[0_0_1]_active_tasklets_15": 2290
+          },
+          "issued_ipc": 0.2342914209299136,
+          "tasklet_stats_source": "assignment only (diagnostics disabled)",
+          "tasklets": [
+            {
+              "tasklet": 0,
+              "assigned": 158,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 1,
+              "assigned": 158,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 2,
+              "assigned": 156,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 3,
+              "assigned": 156,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 4,
+              "assigned": 156,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 5,
+              "assigned": 156,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 6,
+              "assigned": 156,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 7,
+              "assigned": 156,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 8,
+              "assigned": 156,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 9,
+              "assigned": 156,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 10,
+              "assigned": 156,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 11,
+              "assigned": 156,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 12,
+              "assigned": 156,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 13,
+              "assigned": 156,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 14,
+              "assigned": 156,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 15,
+              "assigned": 156,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            }
+          ]
+        },
+        {
+          "dpu": 2,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 6,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 0,
+          "tag_dma_bytes": 0,
+          "vector_dma_bytes": 3072,
+          "logic_cycles": 456861,
+          "issued_instructions": 246234,
+          "memory_controller_cycles": 2741166,
+          "mram_read_bytes": 13072,
+          "lockstep_logic_cycles": 1231715,
+          "lockstep_memory_cycles": 7390290,
+          "neighbors": [
+            {
+              "position": 1903,
+              "base_id": 6903,
+              "squared_l2": 173742.0
+            },
+            {
+              "position": 2344,
+              "base_id": 7344,
+              "squared_l2": 186639.0
+            },
+            {
+              "position": 303,
+              "base_id": 5303,
+              "squared_l2": 188564.0
+            },
+            {
+              "position": 1737,
+              "base_id": 6737,
+              "squared_l2": 297717.0
+            },
+            {
+              "position": 474,
+              "base_id": 5474,
+              "squared_l2": 332301.0
+            }
+          ],
+          "tasklet_count": 16,
+          "wram": {
+            "linked_bytes": 84440,
+            "capacity_bytes": 131072,
+            "static_data_bytes": 35096,
+            "reserved_stack_bytes": 49152,
+            "runtime_alignment_and_cache_bytes": 192,
+            "dma_buffer_bytes": 32768,
+            "stack_high_water_bytes": null
+          },
+          "scheduler_raw_lockstep": {
+            "ThreadScheduler[0_0_2]_breakdown_etc": 922432,
+            "ThreadScheduler[0_0_2]_breakdown_run": 246234,
+            "ThreadScheduler[0_0_2]_breakdown_dma": 2017,
+            "Logic[0_0_2]_active_tasklets_14": 1004,
+            "Logic[0_0_2]_active_tasklets_16": 26502,
+            "Logic[0_0_2]_active_tasklets_0": 835901,
+            "Logic[0_0_2]_active_tasklets_6": 326528,
+            "Logic[0_0_2]_active_tasklets_12": 577,
+            "Logic[0_0_2]_active_tasklets_13": 964,
+            "Logic[0_0_2]_active_tasklets_3": 2093,
+            "Logic[0_0_2]_active_tasklets_7": 588,
+            "Logic[0_0_2]_active_tasklets_10": 671,
+            "Logic[0_0_2]_active_tasklets_11": 712,
+            "Logic[0_0_2]_active_tasklets_2": 1044,
+            "Logic[0_0_2]_active_tasklets_8": 1106,
+            "Logic[0_0_2]_active_tasklets_9": 636,
+            "Logic[0_0_2]_active_tasklets_15": 4202,
+            "Logic[0_0_2]_active_tasklets_1": 15190,
+            "Logic[0_0_2]_active_tasklets_4": 9805,
+            "Logic[0_0_2]_active_tasklets_5": 4192
+          },
+          "issued_ipc": 0.5389691831870087,
+          "tasklet_stats_source": "assignment only (diagnostics disabled)",
+          "tasklets": [
+            {
+              "tasklet": 0,
+              "assigned": 158,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 1,
+              "assigned": 158,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 2,
+              "assigned": 156,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 3,
+              "assigned": 156,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 4,
+              "assigned": 156,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 5,
+              "assigned": 156,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 6,
+              "assigned": 156,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 7,
+              "assigned": 156,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 8,
+              "assigned": 156,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 9,
+              "assigned": 156,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 10,
+              "assigned": 156,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 11,
+              "assigned": 156,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 12,
+              "assigned": 156,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 13,
+              "assigned": 156,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 14,
+              "assigned": 156,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 15,
+              "assigned": 156,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            }
+          ]
+        },
+        {
+          "dpu": 3,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 8,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 0,
+          "tag_dma_bytes": 0,
+          "vector_dma_bytes": 4096,
+          "logic_cycles": 1231715,
+          "issued_instructions": 324113,
+          "memory_controller_cycles": 7390290,
+          "mram_read_bytes": 14096,
+          "lockstep_logic_cycles": 1231715,
+          "lockstep_memory_cycles": 7390290,
+          "neighbors": [
+            {
+              "position": 366,
+              "base_id": 7866,
+              "squared_l2": 146622.0
+            },
+            {
+              "position": 1098,
+              "base_id": 8598,
+              "squared_l2": 161110.0
+            },
+            {
+              "position": 2122,
+              "base_id": 9622,
+              "squared_l2": 164173.0
+            },
+            {
+              "position": 1232,
+              "base_id": 8732,
+              "squared_l2": 172327.0
+            },
+            {
+              "position": 823,
+              "base_id": 8323,
+              "squared_l2": 373107.0
+            }
+          ],
+          "tasklet_count": 16,
+          "wram": {
+            "linked_bytes": 84440,
+            "capacity_bytes": 131072,
+            "static_data_bytes": 35096,
+            "reserved_stack_bytes": 49152,
+            "runtime_alignment_and_cache_bytes": 192,
+            "dma_buffer_bytes": 32768,
+            "stack_high_water_bytes": null
+          },
+          "scheduler_raw_lockstep": {
+            "ThreadScheduler[0_0_3]_breakdown_etc": 841412,
+            "ThreadScheduler[0_0_3]_breakdown_run": 324113,
+            "ThreadScheduler[0_0_3]_breakdown_dma": 2577,
+            "Logic[0_0_3]_active_tasklets_6": 336766,
+            "Logic[0_0_3]_active_tasklets_11": 693,
+            "Logic[0_0_3]_active_tasklets_13": 1200,
+            "Logic[0_0_3]_active_tasklets_14": 906,
+            "Logic[0_0_3]_active_tasklets_15": 3757,
+            "Logic[0_0_3]_active_tasklets_10": 991,
+            "Logic[0_0_3]_active_tasklets_16": 26643,
+            "Logic[0_0_3]_active_tasklets_1": 763215,
+            "Logic[0_0_3]_active_tasklets_2": 10674,
+            "Logic[0_0_3]_active_tasklets_5": 5472,
+            "Logic[0_0_3]_active_tasklets_9": 859,
+            "Logic[0_0_3]_active_tasklets_12": 1100,
+            "Logic[0_0_3]_active_tasklets_3": 6801,
+            "Logic[0_0_3]_active_tasklets_4": 7132,
+            "Logic[0_0_3]_active_tasklets_0": 64140,
+            "Logic[0_0_3]_active_tasklets_7": 561,
+            "Logic[0_0_3]_active_tasklets_8": 805
+          },
+          "issued_ipc": 0.26313960615889226,
+          "tasklet_stats_source": "assignment only (diagnostics disabled)",
+          "tasklets": [
+            {
+              "tasklet": 0,
+              "assigned": 158,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 1,
+              "assigned": 158,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 2,
+              "assigned": 156,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 3,
+              "assigned": 156,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 4,
+              "assigned": 156,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 5,
+              "assigned": 156,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 6,
+              "assigned": 156,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 7,
+              "assigned": 156,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 8,
+              "assigned": 156,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 9,
+              "assigned": 156,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 10,
+              "assigned": 156,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 11,
+              "assigned": 156,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 12,
+              "assigned": 156,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 13,
+              "assigned": 156,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 14,
+              "assigned": 156,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            },
+            {
+              "tasklet": 15,
+              "assigned": 156,
+              "examined": null,
+              "eligible": null,
+              "distance_computations": null,
+              "day_dma_bytes": null,
+              "size_dma_bytes": null,
+              "tag_dma_bytes": null,
+              "vector_dma_bytes": null,
+              "completion_cycles": null
+            }
+          ]
+        }
+      ],
+      "neighbors": [
+        {
+          "base_id": 719,
+          "squared_l2": 112688.0
+        },
+        {
+          "base_id": 7866,
+          "squared_l2": 146622.0
+        },
+        {
+          "base_id": 8598,
+          "squared_l2": 161110.0
+        },
+        {
+          "base_id": 9622,
+          "squared_l2": 164173.0
+        },
+        {
+          "base_id": 8732,
+          "squared_l2": 172327.0
+        }
+      ],
+      "speedup": 2.738855173477631,
+      "reused": false
+    }
+  ]
+}

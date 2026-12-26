@@ -1,0 +1,177 @@
+--- a/src/misc/config_loader.go
++++ b/src/misc/config_loader.go
+@@ -43,7 +43,7 @@
+ }
+ 
+ func (this *ConfigLoader) WramSize() int64 {
+-	return 128 * 1024
++	return 64 * 1024
+ }
+ 
+ func (this *ConfigLoader) MramDataWidth() int {
+--- a/src/simulator/dpu/sram/wram.go
++++ b/src/simulator/dpu/sram/wram.go
+@@ -38,7 +38,16 @@
+ 	return this.size
+ }
+ 
++// ValidateRange checks the entire half-open transfer before any bytes are accessed.
++func (this *Wram) ValidateRange(address int64, size int64) {
++	end := this.address + this.size
++	if address < this.address || address > end || size < 0 || size > end-address {
++		panic(errors.New("WRAM range out of bounds"))
++	}
++}
++
+ func (this *Wram) Read(address int64, size int64) *encoding.ByteStream {
++	this.ValidateRange(address, size)
+ 	byte_stream := new(encoding.ByteStream)
+ 	byte_stream.Init()
+ 
+@@ -57,6 +66,7 @@
+ 		panic(err)
+ 	}
+ 
++	this.ValidateRange(address, size)
+ 	for i := int64(0); i < size; i++ {
+ 		index := this.Index(address) + int(i)
+ 
+--- a/src/simulator/dpu/logic/dma.go
++++ b/src/simulator/dpu/logic/dma.go
+@@ -110,6 +110,7 @@
+ }
+ 
+ func (this *Dma) TransferFromWram(address int64, size int64) *encoding.ByteStream {
++	this.operand_collector.wram.ValidateRange(address, size)
+ 	byte_stream := new(encoding.ByteStream)
+ 	byte_stream.Init()
+ 
+@@ -122,6 +123,7 @@
+ }
+ 
+ func (this *Dma) TransferToWram(address int64, byte_stream *encoding.ByteStream) {
++	this.operand_collector.wram.ValidateRange(address, byte_stream.Size())
+ 	for i := int64(0); i < byte_stream.Size(); i++ {
+ 		value := byte_stream.Get(int(i))
+ 		this.operand_collector.Sb(address+i, int64(value))
+@@ -168,6 +170,7 @@
+ 	}
+ 
+ 	dma_command := new(dram.DmaCommand)
++	this.operand_collector.wram.ValidateRange(wram_address, size)
+ 	dma_command.InitReadFromMramToWram(wram_address, mram_address, size, instruction_)
+ 
+ 	this.Push(dma_command)
+--- /dev/null
++++ b/src/simulator/dpu/sram/wram_test.go
+@@ -0,0 +1,53 @@
++package sram
++
++import (
++	"testing"
++	"uPIMulator/src/abi/encoding"
++)
++
++func TestWramBounds(t *testing.T) {
++	var wram Wram
++	wram.Init()
++	const base, end = int64(0x200), int64(0x10200)
++	if wram.Address() != base || wram.Address()+wram.Size() != end {
++		t.Fatalf("unexpected WRAM range [%#x, %#x)", wram.Address(), wram.Address()+wram.Size())
++	}
++	var data encoding.ByteStream
++	data.Init()
++	data.Append(42)
++	for _, address := range []int64{base, end - 1} {
++		wram.Write(address, data.Size(), &data)
++		if got := wram.Read(address, 1).Get(0); got != 42 {
++			t.Fatalf("byte at %#x = %d", address, got)
++		}
++	}
++	if wram.Read(end, 0).Size() != 0 {
++		t.Fatal("zero-length read at the exclusive end returned data")
++	}
++	var pair encoding.ByteStream
++	pair.Init()
++	pair.Append(7)
++	pair.Append(8)
++	for _, test := range []struct {
++		name string
++		do   func()
++	}{
++		{"below base", func() { wram.Read(base-1, 1) }},
++		{"at end", func() { wram.Read(end, 1) }},
++		{"crossing end read", func() { wram.Read(end-1, 2) }},
++		{"crossing end write", func() { wram.Write(end-1, 2, &pair) }},
++		{"negative size", func() { wram.Read(base, -1) }},
++	} {
++		t.Run(test.name, func(t *testing.T) {
++			defer func() {
++				if recover() == nil {
++					t.Fatal("expected WRAM bounds rejection")
++				}
++			}()
++			test.do()
++		})
++	}
++	if got := wram.Read(end-1, 1).Get(0); got != 42 {
++		t.Fatalf("rejected write changed the last byte to %d", got)
++	}
++}
+--- /dev/null
++++ b/src/simulator/dpu/logic/dma_wram_test.go
+@@ -0,0 +1,54 @@
++package logic
++
++import (
++	"fmt"
++	"testing"
++	"uPIMulator/src/abi/encoding"
++	"uPIMulator/src/simulator/dpu/sram"
++)
++
++func TestDmaWramBounds(t *testing.T) {
++	var wram sram.Wram
++	wram.Init()
++	var collector OperandCollector
++	collector.Init()
++	collector.ConnectWram(&wram)
++	var dma Dma
++	dma.Init()
++	dma.ConnectOperandCollector(&collector)
++
++	var burst encoding.ByteStream
++	burst.Init()
++	for i := uint8(0); i < 8; i++ {
++		burst.Append(i + 10)
++	}
++	end := wram.Address() + wram.Size()
++	dma.TransferToWram(end-8, &burst)
++	got := dma.TransferFromWram(end-8, 8)
++	for i := 0; i < 8; i++ {
++		if got.Get(i) != burst.Get(i) {
++			t.Fatalf("last aligned DMA burst differs at byte %d", i)
++		}
++	}
++	for _, test := range []struct {
++		name string
++		do   func()
++	}{
++		{"host read starts at end", func() { dma.TransferFromWram(end, 8) }},
++		{"host write crosses end", func() { dma.TransferToWram(end-4, &burst) }},
++		{"device write crosses end", func() { dma.TransferFromWramToMram(end-8, 0, 16, nil) }},
++		{"device read crosses end", func() { dma.TransferFromMramToWram(end-8, 0, 16, nil) }},
++	} {
++		t.Run(test.name, func(t *testing.T) {
++			defer func() {
++				if got := fmt.Sprint(recover()); got != "WRAM range out of bounds" {
++					t.Fatalf("panic = %q, want WRAM bounds rejection", got)
++				}
++			}()
++			test.do()
++		})
++	}
++	if !dma.IsEmpty() || dma.TransferFromWram(end-1, 1).Get(0) != 17 {
++		t.Fatal("rejected DMA changed the queue or WRAM")
++	}
++}

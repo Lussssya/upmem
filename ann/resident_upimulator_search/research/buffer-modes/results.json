@@ -1,0 +1,1919 @@
+{
+  "simulator_configuration": {
+    "upstream_revision": "870d916334e9ff0b190f555f951a9ec3c4257781",
+    "wram_base_address": 512,
+    "wram_capacity_bytes": 65536,
+    "stack_policy": "active_tasklets_only",
+    "stack_bytes_per_active_tasklet": 2048,
+    "patch_sha256": {
+      "simulator.patch": "4297e6a61cd293304632fd406f145222ea4ada870fd41ee9abd5b8556bd4c8c9",
+      "0001-wram-64-kib.patch": "ee524a5c126e7cbb8ecd5a2e8d798f08b7ac01533a9e00168b7ea6fc4457d8e6",
+      "0002-active-tasklet-stacks.patch": "b4dfc462845c8d90072a557299e5da221175cc564ea41728df35f154f5e214da",
+      "0003-wram-p2align.patch": "83b0f56b70382cae061a2e93da9f8afc596ba8a3e0bf4de325b0c8581370e211",
+      "0001-fix-xor-alu.patch": "81fb654f9ad863eb6bad188bdf3e4d16474f50f3fd5084512121ac1e6165c166"
+    },
+    "simulator_binary_sha256": "97d0d21f6f2662268c068b730446a6717f47eba7bad8ba3aca85c27d2f90ab4e"
+  },
+  "configuration": {
+    "dataset": "SIFT-small (10,000 base vectors)",
+    "metadata_sha256": "20e30c423333ad2b70af540a5f0f314f6b9c3126d633823545338ef6bd5b1a6a",
+    "metadata_seed": 42,
+    "query_id": 42,
+    "k": 5,
+    "dpu_count": 4,
+    "partition": "contiguous",
+    "tasklet_diagnostics": false,
+    "filters": {
+      "date": {
+        "day": [
+          9490,
+          null
+        ],
+        "size": [
+          null,
+          null
+        ],
+        "all_tags": 0,
+        "any_tags": 0
+      },
+      "combined": {
+        "day": [
+          9480,
+          null
+        ],
+        "size": [
+          512,
+          2048
+        ],
+        "all_tags": 3,
+        "any_tags": 0
+      }
+    }
+  },
+  "runs": [
+    {
+      "workload": "date",
+      "buffer_mode": "separate",
+      "tasklets_per_dpu": 8,
+      "metadata_early_stop": false,
+      "eligible": 21,
+      "cpu_reference_correct": true,
+      "neighbors": [
+        {
+          "base_id": 719,
+          "squared_l2": 112688.0
+        },
+        {
+          "base_id": 7866,
+          "squared_l2": 146622.0
+        },
+        {
+          "base_id": 8598,
+          "squared_l2": 161110.0
+        },
+        {
+          "base_id": 9622,
+          "squared_l2": 164173.0
+        },
+        {
+          "base_id": 8732,
+          "squared_l2": 172327.0
+        }
+      ],
+      "wram_per_dpu": {
+        "linked_bytes": 34736,
+        "capacity_bytes": 65536,
+        "remaining_bytes": 30800,
+        "static_data_bytes": 18160,
+        "reserved_stack_bytes": 16384,
+        "non_stack_linked_bytes": 18352,
+        "runtime_alignment_and_cache_bytes": 192,
+        "dma_buffer_bytes": 16384,
+        "bitmap_bytes": 0,
+        "stack_high_water_bytes": null
+      },
+      "logical_host_payload_bytes": {
+        "initial_database": 5240000,
+        "query": 2192,
+        "output": 288
+      },
+      "global": {
+        "eligible": 21,
+        "max_logic_cycles": 1230836,
+        "mean_logic_cycles": 833859.0,
+        "min_logic_cycles": 467521,
+        "issued_instructions": 883232,
+        "load_balancing_efficiency": 0.677473684552613,
+        "completion_weighted_issued_ipc": 0.2648025625435475,
+        "mram_read_bytes": 50752,
+        "wram_linked_bytes_per_dpu": 34736,
+        "day_dma_bytes": 40000,
+        "size_dma_bytes": 0,
+        "tag_dma_bytes": 0,
+        "vector_dma_bytes": 10752,
+        "metadata_column_reads_skipped": 0,
+        "metadata_blocks_terminated_early": 0
+      },
+      "per_dpu": [
+        {
+          "dpu": 0,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 5,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 0,
+          "tag_dma_bytes": 0,
+          "vector_dma_bytes": 2560,
+          "logic_cycles": 798005,
+          "issued_instructions": 210060,
+          "issued_ipc": 0.26323143338700883,
+          "memory_controller_cycles": 4788030,
+          "mram_read_bytes": 12560,
+          "kernel_dma_requests_derived": {
+            "day": 24,
+            "size": 0,
+            "tags": 0,
+            "vector": 5
+          },
+          "metadata_column_reads_skipped": 0,
+          "metadata_blocks_terminated_early": 0
+        },
+        {
+          "dpu": 1,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 2,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 0,
+          "tag_dma_bytes": 0,
+          "vector_dma_bytes": 1024,
+          "logic_cycles": 467521,
+          "issued_instructions": 107198,
+          "issued_ipc": 0.22929023509104404,
+          "memory_controller_cycles": 2805126,
+          "mram_read_bytes": 11024,
+          "kernel_dma_requests_derived": {
+            "day": 24,
+            "size": 0,
+            "tags": 0,
+            "vector": 2
+          },
+          "metadata_column_reads_skipped": 0,
+          "metadata_blocks_terminated_early": 0
+        },
+        {
+          "dpu": 2,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 6,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 0,
+          "tag_dma_bytes": 0,
+          "vector_dma_bytes": 3072,
+          "logic_cycles": 839074,
+          "issued_instructions": 244061,
+          "issued_ipc": 0.2908694584744611,
+          "memory_controller_cycles": 5034444,
+          "mram_read_bytes": 13072,
+          "kernel_dma_requests_derived": {
+            "day": 24,
+            "size": 0,
+            "tags": 0,
+            "vector": 6
+          },
+          "metadata_column_reads_skipped": 0,
+          "metadata_blocks_terminated_early": 0
+        },
+        {
+          "dpu": 3,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 8,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 0,
+          "tag_dma_bytes": 0,
+          "vector_dma_bytes": 4096,
+          "logic_cycles": 1230836,
+          "issued_instructions": 321913,
+          "issued_ipc": 0.2615401239482758,
+          "memory_controller_cycles": 7385016,
+          "mram_read_bytes": 14096,
+          "kernel_dma_requests_derived": {
+            "day": 24,
+            "size": 0,
+            "tags": 0,
+            "vector": 8
+          },
+          "metadata_column_reads_skipped": 0,
+          "metadata_blocks_terminated_early": 0
+        }
+      ],
+      "simulator_process_wall_seconds": 65.12371241099754,
+      "raw_report_on_vm": "build/partial-buffer-comparison/date-separate-8/report.json"
+    },
+    {
+      "workload": "date",
+      "buffer_mode": "reuse",
+      "tasklets_per_dpu": 8,
+      "metadata_early_stop": false,
+      "eligible": 21,
+      "cpu_reference_correct": true,
+      "neighbors": [
+        {
+          "base_id": 719,
+          "squared_l2": 112688.0
+        },
+        {
+          "base_id": 7866,
+          "squared_l2": 146622.0
+        },
+        {
+          "base_id": 8598,
+          "squared_l2": 161110.0
+        },
+        {
+          "base_id": 9622,
+          "squared_l2": 164173.0
+        },
+        {
+          "base_id": 8732,
+          "squared_l2": 172327.0
+        }
+      ],
+      "wram_per_dpu": {
+        "linked_bytes": 22568,
+        "capacity_bytes": 65536,
+        "remaining_bytes": 42968,
+        "static_data_bytes": 5992,
+        "reserved_stack_bytes": 16384,
+        "non_stack_linked_bytes": 6184,
+        "runtime_alignment_and_cache_bytes": 192,
+        "dma_buffer_bytes": 4096,
+        "bitmap_bytes": 128,
+        "stack_high_water_bytes": null
+      },
+      "logical_host_payload_bytes": {
+        "initial_database": 5240000,
+        "query": 2192,
+        "output": 288
+      },
+      "global": {
+        "eligible": 21,
+        "max_logic_cycles": 1287248,
+        "mean_logic_cycles": 890205.5,
+        "min_logic_cycles": 524378,
+        "issued_instructions": 1037416,
+        "load_balancing_efficiency": 0.6915571047692441,
+        "completion_weighted_issued_ipc": 0.29134171828864236,
+        "mram_read_bytes": 50752,
+        "wram_linked_bytes_per_dpu": 22568,
+        "day_dma_bytes": 40000,
+        "size_dma_bytes": 0,
+        "tag_dma_bytes": 0,
+        "vector_dma_bytes": 10752,
+        "metadata_column_reads_skipped": 0,
+        "metadata_blocks_terminated_early": 0
+      },
+      "per_dpu": [
+        {
+          "dpu": 0,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 5,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 0,
+          "tag_dma_bytes": 0,
+          "vector_dma_bytes": 2560,
+          "logic_cycles": 853290,
+          "issued_instructions": 248611,
+          "issued_ipc": 0.29135581103727926,
+          "memory_controller_cycles": 5119740,
+          "mram_read_bytes": 12560,
+          "kernel_dma_requests_derived": {
+            "day": 24,
+            "size": 0,
+            "tags": 0,
+            "vector": 5
+          },
+          "metadata_column_reads_skipped": 0,
+          "metadata_blocks_terminated_early": 0
+        },
+        {
+          "dpu": 1,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 2,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 0,
+          "tag_dma_bytes": 0,
+          "vector_dma_bytes": 1024,
+          "logic_cycles": 524378,
+          "issued_instructions": 145797,
+          "issued_ipc": 0.27803798023563153,
+          "memory_controller_cycles": 3146268,
+          "mram_read_bytes": 11024,
+          "kernel_dma_requests_derived": {
+            "day": 24,
+            "size": 0,
+            "tags": 0,
+            "vector": 2
+          },
+          "metadata_column_reads_skipped": 0,
+          "metadata_blocks_terminated_early": 0
+        },
+        {
+          "dpu": 2,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 6,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 0,
+          "tag_dma_bytes": 0,
+          "vector_dma_bytes": 3072,
+          "logic_cycles": 895906,
+          "issued_instructions": 282595,
+          "issued_ipc": 0.3154292972700261,
+          "memory_controller_cycles": 5375436,
+          "mram_read_bytes": 13072,
+          "kernel_dma_requests_derived": {
+            "day": 24,
+            "size": 0,
+            "tags": 0,
+            "vector": 6
+          },
+          "metadata_column_reads_skipped": 0,
+          "metadata_blocks_terminated_early": 0
+        },
+        {
+          "dpu": 3,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 8,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 0,
+          "tag_dma_bytes": 0,
+          "vector_dma_bytes": 4096,
+          "logic_cycles": 1287248,
+          "issued_instructions": 360413,
+          "issued_ipc": 0.2799872285682324,
+          "memory_controller_cycles": 7723488,
+          "mram_read_bytes": 14096,
+          "kernel_dma_requests_derived": {
+            "day": 24,
+            "size": 0,
+            "tags": 0,
+            "vector": 8
+          },
+          "metadata_column_reads_skipped": 0,
+          "metadata_blocks_terminated_early": 0
+        }
+      ],
+      "simulator_process_wall_seconds": 90.00984625899582,
+      "raw_report_on_vm": "build/partial-buffer-comparison/date-reuse-8/report.json"
+    },
+    {
+      "workload": "date",
+      "buffer_mode": "reuse",
+      "tasklets_per_dpu": 16,
+      "metadata_early_stop": false,
+      "eligible": 21,
+      "cpu_reference_correct": true,
+      "neighbors": [
+        {
+          "base_id": 719,
+          "squared_l2": 112688.0
+        },
+        {
+          "base_id": 7866,
+          "squared_l2": 146622.0
+        },
+        {
+          "base_id": 8598,
+          "squared_l2": 161110.0
+        },
+        {
+          "base_id": 9622,
+          "squared_l2": 164173.0
+        },
+        {
+          "base_id": 8732,
+          "squared_l2": 172327.0
+        }
+      ],
+      "wram_per_dpu": {
+        "linked_bytes": 43752,
+        "capacity_bytes": 65536,
+        "remaining_bytes": 21784,
+        "static_data_bytes": 10792,
+        "reserved_stack_bytes": 32768,
+        "non_stack_linked_bytes": 10984,
+        "runtime_alignment_and_cache_bytes": 192,
+        "dma_buffer_bytes": 8192,
+        "bitmap_bytes": 256,
+        "stack_high_water_bytes": null
+      },
+      "logical_host_payload_bytes": {
+        "initial_database": 5240000,
+        "query": 2192,
+        "output": 288
+      },
+      "global": {
+        "eligible": 21,
+        "max_logic_cycles": 1278118,
+        "mean_logic_cycles": 783757.25,
+        "min_logic_cycles": 501584,
+        "issued_instructions": 1047159,
+        "load_balancing_efficiency": 0.6132119647794648,
+        "completion_weighted_issued_ipc": 0.3340189197611888,
+        "mram_read_bytes": 50752,
+        "wram_linked_bytes_per_dpu": 43752,
+        "day_dma_bytes": 40000,
+        "size_dma_bytes": 0,
+        "tag_dma_bytes": 0,
+        "vector_dma_bytes": 10752,
+        "metadata_column_reads_skipped": 0,
+        "metadata_blocks_terminated_early": 0
+      },
+      "per_dpu": [
+        {
+          "dpu": 0,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 5,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 0,
+          "tag_dma_bytes": 0,
+          "vector_dma_bytes": 2560,
+          "logic_cycles": 841210,
+          "issued_instructions": 251013,
+          "issued_ipc": 0.29839516886389844,
+          "memory_controller_cycles": 5047260,
+          "mram_read_bytes": 12560,
+          "kernel_dma_requests_derived": {
+            "day": 32,
+            "size": 0,
+            "tags": 0,
+            "vector": 5
+          },
+          "metadata_column_reads_skipped": 0,
+          "metadata_blocks_terminated_early": 0
+        },
+        {
+          "dpu": 1,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 2,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 0,
+          "tag_dma_bytes": 0,
+          "vector_dma_bytes": 1024,
+          "logic_cycles": 514117,
+          "issued_instructions": 148198,
+          "issued_ipc": 0.2882573422003163,
+          "memory_controller_cycles": 3084702,
+          "mram_read_bytes": 11024,
+          "kernel_dma_requests_derived": {
+            "day": 32,
+            "size": 0,
+            "tags": 0,
+            "vector": 2
+          },
+          "metadata_column_reads_skipped": 0,
+          "metadata_blocks_terminated_early": 0
+        },
+        {
+          "dpu": 2,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 6,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 0,
+          "tag_dma_bytes": 0,
+          "vector_dma_bytes": 3072,
+          "logic_cycles": 501584,
+          "issued_instructions": 285063,
+          "issued_ipc": 0.5683255446744713,
+          "memory_controller_cycles": 3009504,
+          "mram_read_bytes": 13072,
+          "kernel_dma_requests_derived": {
+            "day": 32,
+            "size": 0,
+            "tags": 0,
+            "vector": 6
+          },
+          "metadata_column_reads_skipped": 0,
+          "metadata_blocks_terminated_early": 0
+        },
+        {
+          "dpu": 3,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 8,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 0,
+          "tag_dma_bytes": 0,
+          "vector_dma_bytes": 4096,
+          "logic_cycles": 1278118,
+          "issued_instructions": 362885,
+          "issued_ipc": 0.28392135937370416,
+          "memory_controller_cycles": 7668708,
+          "mram_read_bytes": 14096,
+          "kernel_dma_requests_derived": {
+            "day": 32,
+            "size": 0,
+            "tags": 0,
+            "vector": 8
+          },
+          "metadata_column_reads_skipped": 0,
+          "metadata_blocks_terminated_early": 0
+        }
+      ],
+      "simulator_process_wall_seconds": 73.9134678449991,
+      "raw_report_on_vm": "build/partial-buffer-comparison/date-reuse-16/report.json"
+    },
+    {
+      "workload": "date",
+      "buffer_mode": "partial",
+      "tasklets_per_dpu": 8,
+      "metadata_early_stop": false,
+      "eligible": 21,
+      "cpu_reference_correct": true,
+      "neighbors": [
+        {
+          "base_id": 719,
+          "squared_l2": 112688.0
+        },
+        {
+          "base_id": 7866,
+          "squared_l2": 146622.0
+        },
+        {
+          "base_id": 8598,
+          "squared_l2": 161110.0
+        },
+        {
+          "base_id": 9622,
+          "squared_l2": 164173.0
+        },
+        {
+          "base_id": 8732,
+          "squared_l2": 172327.0
+        }
+      ],
+      "wram_per_dpu": {
+        "linked_bytes": 30760,
+        "capacity_bytes": 65536,
+        "remaining_bytes": 34776,
+        "static_data_bytes": 14184,
+        "reserved_stack_bytes": 16384,
+        "non_stack_linked_bytes": 14376,
+        "runtime_alignment_and_cache_bytes": 192,
+        "dma_buffer_bytes": 12288,
+        "bitmap_bytes": 128,
+        "stack_high_water_bytes": null
+      },
+      "logical_host_payload_bytes": {
+        "initial_database": 5240000,
+        "query": 2192,
+        "output": 288
+      },
+      "global": {
+        "eligible": 21,
+        "max_logic_cycles": 1252447,
+        "mean_logic_cycles": 854942.5,
+        "min_logic_cycles": 488540,
+        "issued_instructions": 945942,
+        "load_balancing_efficiency": 0.6826177075756499,
+        "completion_weighted_issued_ipc": 0.27660983048567594,
+        "mram_read_bytes": 50752,
+        "wram_linked_bytes_per_dpu": 30760,
+        "day_dma_bytes": 40000,
+        "size_dma_bytes": 0,
+        "tag_dma_bytes": 0,
+        "vector_dma_bytes": 10752,
+        "metadata_column_reads_skipped": 0,
+        "metadata_blocks_terminated_early": 0
+      },
+      "per_dpu": [
+        {
+          "dpu": 0,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 5,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 0,
+          "tag_dma_bytes": 0,
+          "vector_dma_bytes": 2560,
+          "logic_cycles": 818111,
+          "issued_instructions": 225735,
+          "issued_ipc": 0.2759222159340236,
+          "memory_controller_cycles": 4908666,
+          "mram_read_bytes": 12560,
+          "kernel_dma_requests_derived": {
+            "day": 24,
+            "size": 0,
+            "tags": 0,
+            "vector": 5
+          },
+          "metadata_column_reads_skipped": 0,
+          "metadata_blocks_terminated_early": 0
+        },
+        {
+          "dpu": 1,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 2,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 0,
+          "tag_dma_bytes": 0,
+          "vector_dma_bytes": 1024,
+          "logic_cycles": 488540,
+          "issued_instructions": 122855,
+          "issued_ipc": 0.2514737790150244,
+          "memory_controller_cycles": 2931240,
+          "mram_read_bytes": 11024,
+          "kernel_dma_requests_derived": {
+            "day": 24,
+            "size": 0,
+            "tags": 0,
+            "vector": 2
+          },
+          "metadata_column_reads_skipped": 0,
+          "metadata_blocks_terminated_early": 0
+        },
+        {
+          "dpu": 2,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 6,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 0,
+          "tag_dma_bytes": 0,
+          "vector_dma_bytes": 3072,
+          "logic_cycles": 860672,
+          "issued_instructions": 259743,
+          "issued_ipc": 0.3017909261600238,
+          "memory_controller_cycles": 5164032,
+          "mram_read_bytes": 13072,
+          "kernel_dma_requests_derived": {
+            "day": 24,
+            "size": 0,
+            "tags": 0,
+            "vector": 6
+          },
+          "metadata_column_reads_skipped": 0,
+          "metadata_blocks_terminated_early": 0
+        },
+        {
+          "dpu": 3,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 8,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 0,
+          "tag_dma_bytes": 0,
+          "vector_dma_bytes": 4096,
+          "logic_cycles": 1252447,
+          "issued_instructions": 337609,
+          "issued_ipc": 0.2695595103026316,
+          "memory_controller_cycles": 7514682,
+          "mram_read_bytes": 14096,
+          "kernel_dma_requests_derived": {
+            "day": 24,
+            "size": 0,
+            "tags": 0,
+            "vector": 8
+          },
+          "metadata_column_reads_skipped": 0,
+          "metadata_blocks_terminated_early": 0
+        }
+      ],
+      "simulator_process_wall_seconds": 76.91181250500085,
+      "raw_report_on_vm": "build/partial-buffer-comparison/date-partial-8/report.json"
+    },
+    {
+      "workload": "date",
+      "buffer_mode": "partial",
+      "tasklets_per_dpu": 16,
+      "metadata_early_stop": false,
+      "eligible": 21,
+      "cpu_reference_correct": true,
+      "neighbors": [
+        {
+          "base_id": 719,
+          "squared_l2": 112688.0
+        },
+        {
+          "base_id": 7866,
+          "squared_l2": 146622.0
+        },
+        {
+          "base_id": 8598,
+          "squared_l2": 161110.0
+        },
+        {
+          "base_id": 9622,
+          "squared_l2": 164173.0
+        },
+        {
+          "base_id": 8732,
+          "squared_l2": 172327.0
+        }
+      ],
+      "wram_per_dpu": {
+        "linked_bytes": 60136,
+        "capacity_bytes": 65536,
+        "remaining_bytes": 5400,
+        "static_data_bytes": 27176,
+        "reserved_stack_bytes": 32768,
+        "non_stack_linked_bytes": 27368,
+        "runtime_alignment_and_cache_bytes": 192,
+        "dma_buffer_bytes": 24576,
+        "bitmap_bytes": 256,
+        "stack_high_water_bytes": null
+      },
+      "logical_host_payload_bytes": {
+        "initial_database": 5240000,
+        "query": 2192,
+        "output": 288
+      },
+      "global": {
+        "eligible": 21,
+        "max_logic_cycles": 1245529,
+        "mean_logic_cycles": 750602.25,
+        "min_logic_cycles": 469235,
+        "issued_instructions": 955548,
+        "load_balancing_efficiency": 0.602637313141645,
+        "completion_weighted_issued_ipc": 0.31826043686919403,
+        "mram_read_bytes": 50752,
+        "wram_linked_bytes_per_dpu": 60136,
+        "day_dma_bytes": 40000,
+        "size_dma_bytes": 0,
+        "tag_dma_bytes": 0,
+        "vector_dma_bytes": 10752,
+        "metadata_column_reads_skipped": 0,
+        "metadata_blocks_terminated_early": 0
+      },
+      "per_dpu": [
+        {
+          "dpu": 0,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 5,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 0,
+          "tag_dma_bytes": 0,
+          "vector_dma_bytes": 2560,
+          "logic_cycles": 807372,
+          "issued_instructions": 228103,
+          "issued_ipc": 0.28252527954895634,
+          "memory_controller_cycles": 4844232,
+          "mram_read_bytes": 12560,
+          "kernel_dma_requests_derived": {
+            "day": 32,
+            "size": 0,
+            "tags": 0,
+            "vector": 5
+          },
+          "metadata_column_reads_skipped": 0,
+          "metadata_blocks_terminated_early": 0
+        },
+        {
+          "dpu": 1,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 2,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 0,
+          "tag_dma_bytes": 0,
+          "vector_dma_bytes": 1024,
+          "logic_cycles": 480273,
+          "issued_instructions": 125221,
+          "issued_ipc": 0.2607287938318415,
+          "memory_controller_cycles": 2881638,
+          "mram_read_bytes": 11024,
+          "kernel_dma_requests_derived": {
+            "day": 32,
+            "size": 0,
+            "tags": 0,
+            "vector": 2
+          },
+          "metadata_column_reads_skipped": 0,
+          "metadata_blocks_terminated_early": 0
+        },
+        {
+          "dpu": 2,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 6,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 0,
+          "tag_dma_bytes": 0,
+          "vector_dma_bytes": 3072,
+          "logic_cycles": 469235,
+          "issued_instructions": 262168,
+          "issued_ipc": 0.5587136509424915,
+          "memory_controller_cycles": 2815410,
+          "mram_read_bytes": 13072,
+          "kernel_dma_requests_derived": {
+            "day": 32,
+            "size": 0,
+            "tags": 0,
+            "vector": 6
+          },
+          "metadata_column_reads_skipped": 0,
+          "metadata_blocks_terminated_early": 0
+        },
+        {
+          "dpu": 3,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 8,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 0,
+          "tag_dma_bytes": 0,
+          "vector_dma_bytes": 4096,
+          "logic_cycles": 1245529,
+          "issued_instructions": 340056,
+          "issued_ipc": 0.2730213427387078,
+          "memory_controller_cycles": 7473174,
+          "mram_read_bytes": 14096,
+          "kernel_dma_requests_derived": {
+            "day": 32,
+            "size": 0,
+            "tags": 0,
+            "vector": 8
+          },
+          "metadata_column_reads_skipped": 0,
+          "metadata_blocks_terminated_early": 0
+        }
+      ],
+      "simulator_process_wall_seconds": 66.04432010399614,
+      "raw_report_on_vm": "build/partial-buffer-comparison/date-partial-16/report.json"
+    },
+    {
+      "workload": "combined",
+      "buffer_mode": "separate",
+      "tasklets_per_dpu": 8,
+      "metadata_early_stop": false,
+      "eligible": 3,
+      "cpu_reference_correct": true,
+      "neighbors": [
+        {
+          "base_id": 4391,
+          "squared_l2": 140579.0
+        },
+        {
+          "base_id": 6918,
+          "squared_l2": 164533.0
+        },
+        {
+          "base_id": 1186,
+          "squared_l2": 417753.0
+        }
+      ],
+      "wram_per_dpu": {
+        "linked_bytes": 34728,
+        "capacity_bytes": 65536,
+        "remaining_bytes": 30808,
+        "static_data_bytes": 18152,
+        "reserved_stack_bytes": 16384,
+        "non_stack_linked_bytes": 18344,
+        "runtime_alignment_and_cache_bytes": 192,
+        "dma_buffer_bytes": 16384,
+        "bitmap_bytes": 0,
+        "stack_high_water_bytes": null
+      },
+      "logical_host_payload_bytes": {
+        "initial_database": 5240000,
+        "query": 2192,
+        "output": 288
+      },
+      "global": {
+        "eligible": 3,
+        "max_logic_cycles": 473387,
+        "mean_logic_cycles": 365639.75,
+        "min_logic_cycles": 69952,
+        "issued_instructions": 254079,
+        "load_balancing_efficiency": 0.7723907711872104,
+        "completion_weighted_issued_ipc": 0.17372222248811842,
+        "mram_read_bytes": 121536,
+        "wram_linked_bytes_per_dpu": 34728,
+        "day_dma_bytes": 40000,
+        "size_dma_bytes": 40000,
+        "tag_dma_bytes": 40000,
+        "vector_dma_bytes": 1536,
+        "metadata_column_reads_skipped": 0,
+        "metadata_blocks_terminated_early": 0
+      },
+      "per_dpu": [
+        {
+          "dpu": 0,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 1,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 10000,
+          "tag_dma_bytes": 10000,
+          "vector_dma_bytes": 512,
+          "logic_cycles": 473387,
+          "issued_instructions": 73175,
+          "issued_ipc": 0.15457754437701077,
+          "memory_controller_cycles": 2840322,
+          "mram_read_bytes": 30512,
+          "kernel_dma_requests_derived": {
+            "day": 24,
+            "size": 24,
+            "tags": 24,
+            "vector": 1
+          },
+          "metadata_column_reads_skipped": 0,
+          "metadata_blocks_terminated_early": 0
+        },
+        {
+          "dpu": 1,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 1,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 10000,
+          "tag_dma_bytes": 10000,
+          "vector_dma_bytes": 512,
+          "logic_cycles": 463045,
+          "issued_instructions": 72472,
+          "issued_ipc": 0.15651178611150104,
+          "memory_controller_cycles": 2778270,
+          "mram_read_bytes": 30512,
+          "kernel_dma_requests_derived": {
+            "day": 24,
+            "size": 24,
+            "tags": 24,
+            "vector": 1
+          },
+          "metadata_column_reads_skipped": 0,
+          "metadata_blocks_terminated_early": 0
+        },
+        {
+          "dpu": 2,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 1,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 10000,
+          "tag_dma_bytes": 10000,
+          "vector_dma_bytes": 512,
+          "logic_cycles": 456175,
+          "issued_instructions": 71906,
+          "issued_ipc": 0.1576281032498493,
+          "memory_controller_cycles": 2737050,
+          "mram_read_bytes": 30512,
+          "kernel_dma_requests_derived": {
+            "day": 24,
+            "size": 24,
+            "tags": 24,
+            "vector": 1
+          },
+          "metadata_column_reads_skipped": 0,
+          "metadata_blocks_terminated_early": 0
+        },
+        {
+          "dpu": 3,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 0,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 10000,
+          "tag_dma_bytes": 10000,
+          "vector_dma_bytes": 0,
+          "logic_cycles": 69952,
+          "issued_instructions": 36526,
+          "issued_ipc": 0.5221580512351327,
+          "memory_controller_cycles": 419712,
+          "mram_read_bytes": 30000,
+          "kernel_dma_requests_derived": {
+            "day": 24,
+            "size": 24,
+            "tags": 24,
+            "vector": 0
+          },
+          "metadata_column_reads_skipped": 0,
+          "metadata_blocks_terminated_early": 0
+        }
+      ],
+      "simulator_process_wall_seconds": 25.604069230001187,
+      "raw_report_on_vm": "build/partial-buffer-comparison/combined-separate-8/report.json"
+    },
+    {
+      "workload": "combined",
+      "buffer_mode": "reuse",
+      "tasklets_per_dpu": 8,
+      "metadata_early_stop": false,
+      "eligible": 3,
+      "cpu_reference_correct": true,
+      "neighbors": [
+        {
+          "base_id": 4391,
+          "squared_l2": 140579.0
+        },
+        {
+          "base_id": 6918,
+          "squared_l2": 164533.0
+        },
+        {
+          "base_id": 1186,
+          "squared_l2": 417753.0
+        }
+      ],
+      "wram_per_dpu": {
+        "linked_bytes": 22576,
+        "capacity_bytes": 65536,
+        "remaining_bytes": 42960,
+        "static_data_bytes": 6000,
+        "reserved_stack_bytes": 16384,
+        "non_stack_linked_bytes": 6192,
+        "runtime_alignment_and_cache_bytes": 192,
+        "dma_buffer_bytes": 4096,
+        "bitmap_bytes": 128,
+        "stack_high_water_bytes": null
+      },
+      "logical_host_payload_bytes": {
+        "initial_database": 5240000,
+        "query": 2192,
+        "output": 288
+      },
+      "global": {
+        "eligible": 3,
+        "max_logic_cycles": 621503,
+        "mean_logic_cycles": 516789.5,
+        "min_logic_cycles": 217756,
+        "issued_instructions": 686797,
+        "load_balancing_efficiency": 0.8315156966257604,
+        "completion_weighted_issued_ipc": 0.3322421411425735,
+        "mram_read_bytes": 121536,
+        "wram_linked_bytes_per_dpu": 22576,
+        "day_dma_bytes": 40000,
+        "size_dma_bytes": 40000,
+        "tag_dma_bytes": 40000,
+        "vector_dma_bytes": 1536,
+        "metadata_column_reads_skipped": 0,
+        "metadata_blocks_terminated_early": 0
+      },
+      "per_dpu": [
+        {
+          "dpu": 0,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 1,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 10000,
+          "tag_dma_bytes": 10000,
+          "vector_dma_bytes": 512,
+          "logic_cycles": 621503,
+          "issued_instructions": 181165,
+          "issued_ipc": 0.29149497267108926,
+          "memory_controller_cycles": 3729018,
+          "mram_read_bytes": 30512,
+          "kernel_dma_requests_derived": {
+            "day": 24,
+            "size": 24,
+            "tags": 24,
+            "vector": 1
+          },
+          "metadata_column_reads_skipped": 0,
+          "metadata_blocks_terminated_early": 0
+        },
+        {
+          "dpu": 1,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 1,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 10000,
+          "tag_dma_bytes": 10000,
+          "vector_dma_bytes": 512,
+          "logic_cycles": 619246,
+          "issued_instructions": 181398,
+          "issued_ipc": 0.29293366448874925,
+          "memory_controller_cycles": 3715476,
+          "mram_read_bytes": 30512,
+          "kernel_dma_requests_derived": {
+            "day": 24,
+            "size": 24,
+            "tags": 24,
+            "vector": 1
+          },
+          "metadata_column_reads_skipped": 0,
+          "metadata_blocks_terminated_early": 0
+        },
+        {
+          "dpu": 2,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 1,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 10000,
+          "tag_dma_bytes": 10000,
+          "vector_dma_bytes": 512,
+          "logic_cycles": 608653,
+          "issued_instructions": 179870,
+          "issued_ipc": 0.29552142189391983,
+          "memory_controller_cycles": 3651918,
+          "mram_read_bytes": 30512,
+          "kernel_dma_requests_derived": {
+            "day": 24,
+            "size": 24,
+            "tags": 24,
+            "vector": 1
+          },
+          "metadata_column_reads_skipped": 0,
+          "metadata_blocks_terminated_early": 0
+        },
+        {
+          "dpu": 3,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 0,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 10000,
+          "tag_dma_bytes": 10000,
+          "vector_dma_bytes": 0,
+          "logic_cycles": 217756,
+          "issued_instructions": 144364,
+          "issued_ipc": 0.6629622145888058,
+          "memory_controller_cycles": 1306536,
+          "mram_read_bytes": 30000,
+          "kernel_dma_requests_derived": {
+            "day": 24,
+            "size": 24,
+            "tags": 24,
+            "vector": 0
+          },
+          "metadata_column_reads_skipped": 0,
+          "metadata_blocks_terminated_early": 0
+        }
+      ],
+      "simulator_process_wall_seconds": 35.9281351919999,
+      "raw_report_on_vm": "build/partial-buffer-comparison/combined-reuse-8/report.json"
+    },
+    {
+      "workload": "combined",
+      "buffer_mode": "reuse",
+      "tasklets_per_dpu": 16,
+      "metadata_early_stop": false,
+      "eligible": 3,
+      "cpu_reference_correct": true,
+      "neighbors": [
+        {
+          "base_id": 4391,
+          "squared_l2": 140579.0
+        },
+        {
+          "base_id": 6918,
+          "squared_l2": 164533.0
+        },
+        {
+          "base_id": 1186,
+          "squared_l2": 417753.0
+        }
+      ],
+      "wram_per_dpu": {
+        "linked_bytes": 43752,
+        "capacity_bytes": 65536,
+        "remaining_bytes": 21784,
+        "static_data_bytes": 10792,
+        "reserved_stack_bytes": 32768,
+        "non_stack_linked_bytes": 10984,
+        "runtime_alignment_and_cache_bytes": 192,
+        "dma_buffer_bytes": 8192,
+        "bitmap_bytes": 256,
+        "stack_high_water_bytes": null
+      },
+      "logical_host_payload_bytes": {
+        "initial_database": 5240000,
+        "query": 2192,
+        "output": 288
+      },
+      "global": {
+        "eligible": 3,
+        "max_logic_cycles": 598647,
+        "mean_logic_cycles": 492846.5,
+        "min_logic_cycles": 194212,
+        "issued_instructions": 697726,
+        "load_balancing_efficiency": 0.8232673010973077,
+        "completion_weighted_issued_ipc": 0.35392662827066845,
+        "mram_read_bytes": 121536,
+        "wram_linked_bytes_per_dpu": 43752,
+        "day_dma_bytes": 40000,
+        "size_dma_bytes": 40000,
+        "tag_dma_bytes": 40000,
+        "vector_dma_bytes": 1536,
+        "metadata_column_reads_skipped": 0,
+        "metadata_blocks_terminated_early": 0
+      },
+      "per_dpu": [
+        {
+          "dpu": 0,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 1,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 10000,
+          "tag_dma_bytes": 10000,
+          "vector_dma_bytes": 512,
+          "logic_cycles": 598647,
+          "issued_instructions": 183907,
+          "issued_ipc": 0.3072044126171183,
+          "memory_controller_cycles": 3591882,
+          "mram_read_bytes": 30512,
+          "kernel_dma_requests_derived": {
+            "day": 32,
+            "size": 32,
+            "tags": 32,
+            "vector": 1
+          },
+          "metadata_column_reads_skipped": 0,
+          "metadata_blocks_terminated_early": 0
+        },
+        {
+          "dpu": 1,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 1,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 10000,
+          "tag_dma_bytes": 10000,
+          "vector_dma_bytes": 512,
+          "logic_cycles": 593429,
+          "issued_instructions": 184117,
+          "issued_ipc": 0.31025952557087705,
+          "memory_controller_cycles": 3560574,
+          "mram_read_bytes": 30512,
+          "kernel_dma_requests_derived": {
+            "day": 32,
+            "size": 32,
+            "tags": 32,
+            "vector": 1
+          },
+          "metadata_column_reads_skipped": 0,
+          "metadata_blocks_terminated_early": 0
+        },
+        {
+          "dpu": 2,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 1,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 10000,
+          "tag_dma_bytes": 10000,
+          "vector_dma_bytes": 512,
+          "logic_cycles": 585098,
+          "issued_instructions": 182609,
+          "issued_ipc": 0.312099853357899,
+          "memory_controller_cycles": 3510588,
+          "mram_read_bytes": 30512,
+          "kernel_dma_requests_derived": {
+            "day": 32,
+            "size": 32,
+            "tags": 32,
+            "vector": 1
+          },
+          "metadata_column_reads_skipped": 0,
+          "metadata_blocks_terminated_early": 0
+        },
+        {
+          "dpu": 3,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 0,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 10000,
+          "tag_dma_bytes": 10000,
+          "vector_dma_bytes": 0,
+          "logic_cycles": 194212,
+          "issued_instructions": 147093,
+          "issued_ipc": 0.7573836838094453,
+          "memory_controller_cycles": 1165272,
+          "mram_read_bytes": 30000,
+          "kernel_dma_requests_derived": {
+            "day": 32,
+            "size": 32,
+            "tags": 32,
+            "vector": 0
+          },
+          "metadata_column_reads_skipped": 0,
+          "metadata_blocks_terminated_early": 0
+        }
+      ],
+      "simulator_process_wall_seconds": 37.46536024099623,
+      "raw_report_on_vm": "build/partial-buffer-comparison/combined-reuse-16/report.json"
+    },
+    {
+      "workload": "combined",
+      "buffer_mode": "partial",
+      "tasklets_per_dpu": 8,
+      "metadata_early_stop": false,
+      "eligible": 3,
+      "cpu_reference_correct": true,
+      "neighbors": [
+        {
+          "base_id": 4391,
+          "squared_l2": 140579.0
+        },
+        {
+          "base_id": 6918,
+          "squared_l2": 164533.0
+        },
+        {
+          "base_id": 1186,
+          "squared_l2": 417753.0
+        }
+      ],
+      "wram_per_dpu": {
+        "linked_bytes": 30768,
+        "capacity_bytes": 65536,
+        "remaining_bytes": 34768,
+        "static_data_bytes": 14192,
+        "reserved_stack_bytes": 16384,
+        "non_stack_linked_bytes": 14384,
+        "runtime_alignment_and_cache_bytes": 192,
+        "dma_buffer_bytes": 12288,
+        "bitmap_bytes": 128,
+        "stack_high_water_bytes": null
+      },
+      "logical_host_payload_bytes": {
+        "initial_database": 5240000,
+        "query": 2192,
+        "output": 288
+      },
+      "global": {
+        "eligible": 3,
+        "max_logic_cycles": 494079,
+        "mean_logic_cycles": 386439.25,
+        "min_logic_cycles": 90681,
+        "issued_instructions": 316041,
+        "load_balancing_efficiency": 0.7821406090928779,
+        "completion_weighted_issued_ipc": 0.20445710418908017,
+        "mram_read_bytes": 121536,
+        "wram_linked_bytes_per_dpu": 30768,
+        "day_dma_bytes": 40000,
+        "size_dma_bytes": 40000,
+        "tag_dma_bytes": 40000,
+        "vector_dma_bytes": 1536,
+        "metadata_column_reads_skipped": 0,
+        "metadata_blocks_terminated_early": 0
+      },
+      "per_dpu": [
+        {
+          "dpu": 0,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 1,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 10000,
+          "tag_dma_bytes": 10000,
+          "vector_dma_bytes": 512,
+          "logic_cycles": 494079,
+          "issued_instructions": 88681,
+          "issued_ipc": 0.17948749086684518,
+          "memory_controller_cycles": 2964474,
+          "mram_read_bytes": 30512,
+          "kernel_dma_requests_derived": {
+            "day": 24,
+            "size": 24,
+            "tags": 24,
+            "vector": 1
+          },
+          "metadata_column_reads_skipped": 0,
+          "metadata_blocks_terminated_early": 0
+        },
+        {
+          "dpu": 1,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 1,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 10000,
+          "tag_dma_bytes": 10000,
+          "vector_dma_bytes": 512,
+          "logic_cycles": 484266,
+          "issued_instructions": 88018,
+          "issued_ipc": 0.18175548149157694,
+          "memory_controller_cycles": 2905596,
+          "mram_read_bytes": 30512,
+          "kernel_dma_requests_derived": {
+            "day": 24,
+            "size": 24,
+            "tags": 24,
+            "vector": 1
+          },
+          "metadata_column_reads_skipped": 0,
+          "metadata_blocks_terminated_early": 0
+        },
+        {
+          "dpu": 2,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 1,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 10000,
+          "tag_dma_bytes": 10000,
+          "vector_dma_bytes": 512,
+          "logic_cycles": 476731,
+          "issued_instructions": 87405,
+          "issued_ipc": 0.1833423880553184,
+          "memory_controller_cycles": 2860386,
+          "mram_read_bytes": 30512,
+          "kernel_dma_requests_derived": {
+            "day": 24,
+            "size": 24,
+            "tags": 24,
+            "vector": 1
+          },
+          "metadata_column_reads_skipped": 0,
+          "metadata_blocks_terminated_early": 0
+        },
+        {
+          "dpu": 3,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 0,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 10000,
+          "tag_dma_bytes": 10000,
+          "vector_dma_bytes": 0,
+          "logic_cycles": 90681,
+          "issued_instructions": 51937,
+          "issued_ipc": 0.572744014732965,
+          "memory_controller_cycles": 544086,
+          "mram_read_bytes": 30000,
+          "kernel_dma_requests_derived": {
+            "day": 24,
+            "size": 24,
+            "tags": 24,
+            "vector": 0
+          },
+          "metadata_column_reads_skipped": 0,
+          "metadata_blocks_terminated_early": 0
+        }
+      ],
+      "simulator_process_wall_seconds": 25.896792593994178,
+      "raw_report_on_vm": "build/partial-buffer-comparison/combined-partial-8/report.json"
+    },
+    {
+      "workload": "combined",
+      "buffer_mode": "partial",
+      "tasklets_per_dpu": 16,
+      "metadata_early_stop": false,
+      "eligible": 3,
+      "cpu_reference_correct": true,
+      "neighbors": [
+        {
+          "base_id": 4391,
+          "squared_l2": 140579.0
+        },
+        {
+          "base_id": 6918,
+          "squared_l2": 164533.0
+        },
+        {
+          "base_id": 1186,
+          "squared_l2": 417753.0
+        }
+      ],
+      "wram_per_dpu": {
+        "linked_bytes": 60136,
+        "capacity_bytes": 65536,
+        "remaining_bytes": 5400,
+        "static_data_bytes": 27176,
+        "reserved_stack_bytes": 32768,
+        "non_stack_linked_bytes": 27368,
+        "runtime_alignment_and_cache_bytes": 192,
+        "dma_buffer_bytes": 24576,
+        "bitmap_bytes": 256,
+        "stack_high_water_bytes": null
+      },
+      "logical_host_payload_bytes": {
+        "initial_database": 5240000,
+        "query": 2192,
+        "output": 288
+      },
+      "global": {
+        "eligible": 3,
+        "max_logic_cycles": 483979,
+        "mean_logic_cycles": 378997.75,
+        "min_logic_cycles": 80556,
+        "issued_instructions": 326525,
+        "load_balancing_efficiency": 0.7830871794024121,
+        "completion_weighted_issued_ipc": 0.2153871625886961,
+        "mram_read_bytes": 121536,
+        "wram_linked_bytes_per_dpu": 60136,
+        "day_dma_bytes": 40000,
+        "size_dma_bytes": 40000,
+        "tag_dma_bytes": 40000,
+        "vector_dma_bytes": 1536,
+        "metadata_column_reads_skipped": 0,
+        "metadata_blocks_terminated_early": 0
+      },
+      "per_dpu": [
+        {
+          "dpu": 0,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 1,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 10000,
+          "tag_dma_bytes": 10000,
+          "vector_dma_bytes": 512,
+          "logic_cycles": 483979,
+          "issued_instructions": 91306,
+          "issued_ipc": 0.18865694585922116,
+          "memory_controller_cycles": 2903874,
+          "mram_read_bytes": 30512,
+          "kernel_dma_requests_derived": {
+            "day": 32,
+            "size": 32,
+            "tags": 32,
+            "vector": 1
+          },
+          "metadata_column_reads_skipped": 0,
+          "metadata_blocks_terminated_early": 0
+        },
+        {
+          "dpu": 1,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 1,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 10000,
+          "tag_dma_bytes": 10000,
+          "vector_dma_bytes": 512,
+          "logic_cycles": 479232,
+          "issued_instructions": 90635,
+          "issued_ipc": 0.1891255174946581,
+          "memory_controller_cycles": 2875392,
+          "mram_read_bytes": 30512,
+          "kernel_dma_requests_derived": {
+            "day": 32,
+            "size": 32,
+            "tags": 32,
+            "vector": 1
+          },
+          "metadata_column_reads_skipped": 0,
+          "metadata_blocks_terminated_early": 0
+        },
+        {
+          "dpu": 2,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 1,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 10000,
+          "tag_dma_bytes": 10000,
+          "vector_dma_bytes": 512,
+          "logic_cycles": 472224,
+          "issued_instructions": 90024,
+          "issued_ipc": 0.19063834112624517,
+          "memory_controller_cycles": 2833344,
+          "mram_read_bytes": 30512,
+          "kernel_dma_requests_derived": {
+            "day": 32,
+            "size": 32,
+            "tags": 32,
+            "vector": 1
+          },
+          "metadata_column_reads_skipped": 0,
+          "metadata_blocks_terminated_early": 0
+        },
+        {
+          "dpu": 3,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 0,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 10000,
+          "tag_dma_bytes": 10000,
+          "vector_dma_bytes": 0,
+          "logic_cycles": 80556,
+          "issued_instructions": 54560,
+          "issued_ipc": 0.6772928149361934,
+          "memory_controller_cycles": 483336,
+          "mram_read_bytes": 30000,
+          "kernel_dma_requests_derived": {
+            "day": 32,
+            "size": 32,
+            "tags": 32,
+            "vector": 0
+          },
+          "metadata_column_reads_skipped": 0,
+          "metadata_blocks_terminated_early": 0
+        }
+      ],
+      "simulator_process_wall_seconds": 25.777087177004432,
+      "raw_report_on_vm": "build/partial-buffer-comparison/combined-partial-16/report.json"
+    },
+    {
+      "workload": "combined",
+      "buffer_mode": "reuse",
+      "tasklets_per_dpu": 8,
+      "metadata_early_stop": true,
+      "eligible": 3,
+      "cpu_reference_correct": true,
+      "neighbors": [
+        {
+          "base_id": 4391,
+          "squared_l2": 140579.0
+        },
+        {
+          "base_id": 6918,
+          "squared_l2": 164533.0
+        },
+        {
+          "base_id": 1186,
+          "squared_l2": 417753.0
+        }
+      ],
+      "wram_per_dpu": {
+        "linked_bytes": 22640,
+        "capacity_bytes": 65536,
+        "remaining_bytes": 42896,
+        "static_data_bytes": 6064,
+        "reserved_stack_bytes": 16384,
+        "non_stack_linked_bytes": 6256,
+        "runtime_alignment_and_cache_bytes": 192,
+        "dma_buffer_bytes": 4096,
+        "bitmap_bytes": 128,
+        "stack_high_water_bytes": null
+      },
+      "logical_host_payload_bytes": {
+        "initial_database": 5240000,
+        "query": 2192,
+        "output": 320
+      },
+      "global": {
+        "eligible": 3,
+        "max_logic_cycles": 537086,
+        "mean_logic_cycles": 436589.75,
+        "min_logic_cycles": 151271,
+        "issued_instructions": 382202,
+        "load_balancing_efficiency": 0.8128861113490204,
+        "completion_weighted_issued_ipc": 0.21885648941597918,
+        "mram_read_bytes": 70656,
+        "metadata_column_reads_skipped": 129,
+        "metadata_blocks_terminated_early": 93,
+        "wram_linked_bytes_per_dpu": 22640,
+        "day_dma_bytes": 40000,
+        "size_dma_bytes": 19960,
+        "tag_dma_bytes": 9160,
+        "vector_dma_bytes": 1536
+      },
+      "per_dpu": [
+        {
+          "dpu": 0,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 1,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 4776,
+          "tag_dma_bytes": 1248,
+          "vector_dma_bytes": 512,
+          "logic_cycles": 531313,
+          "issued_instructions": 100969,
+          "issued_ipc": 0.19003675799387554,
+          "memory_controller_cycles": 3187878,
+          "mram_read_bytes": 16536,
+          "kernel_dma_requests_derived": {
+            "day": 24,
+            "size": 11,
+            "tags": 3,
+            "vector": 1
+          },
+          "metadata_column_reads_skipped": 34,
+          "metadata_blocks_terminated_early": 23
+        },
+        {
+          "dpu": 1,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 1,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 4320,
+          "tag_dma_bytes": 2048,
+          "vector_dma_bytes": 512,
+          "logic_cycles": 526689,
+          "issued_instructions": 102150,
+          "issued_ipc": 0.1939474718477128,
+          "memory_controller_cycles": 3160134,
+          "mram_read_bytes": 16880,
+          "kernel_dma_requests_derived": {
+            "day": 24,
+            "size": 9,
+            "tags": 4,
+            "vector": 1
+          },
+          "metadata_column_reads_skipped": 35,
+          "metadata_blocks_terminated_early": 23
+        },
+        {
+          "dpu": 2,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 1,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 4040,
+          "tag_dma_bytes": 2048,
+          "vector_dma_bytes": 512,
+          "logic_cycles": 537086,
+          "issued_instructions": 100328,
+          "issued_ipc": 0.18680062410861575,
+          "memory_controller_cycles": 3222516,
+          "mram_read_bytes": 16600,
+          "kernel_dma_requests_derived": {
+            "day": 24,
+            "size": 9,
+            "tags": 4,
+            "vector": 1
+          },
+          "metadata_column_reads_skipped": 35,
+          "metadata_blocks_terminated_early": 23
+        },
+        {
+          "dpu": 3,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 0,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 6824,
+          "tag_dma_bytes": 3816,
+          "vector_dma_bytes": 0,
+          "logic_cycles": 151271,
+          "issued_instructions": 78755,
+          "issued_ipc": 0.5206219301782893,
+          "memory_controller_cycles": 907626,
+          "mram_read_bytes": 20640,
+          "kernel_dma_requests_derived": {
+            "day": 24,
+            "size": 15,
+            "tags": 8,
+            "vector": 0
+          },
+          "metadata_column_reads_skipped": 25,
+          "metadata_blocks_terminated_early": 24
+        }
+      ],
+      "simulator_process_wall_seconds": 28.310625828999036,
+      "raw_report_on_vm": "build/metadata-early-stop/enabled-8/report.json"
+    },
+    {
+      "workload": "combined",
+      "buffer_mode": "reuse",
+      "tasklets_per_dpu": 16,
+      "metadata_early_stop": true,
+      "eligible": 3,
+      "cpu_reference_correct": true,
+      "neighbors": [
+        {
+          "base_id": 4391,
+          "squared_l2": 140579.0
+        },
+        {
+          "base_id": 6918,
+          "squared_l2": 164533.0
+        },
+        {
+          "base_id": 1186,
+          "squared_l2": 417753.0
+        }
+      ],
+      "wram_per_dpu": {
+        "linked_bytes": 43888,
+        "capacity_bytes": 65536,
+        "remaining_bytes": 21648,
+        "static_data_bytes": 10928,
+        "reserved_stack_bytes": 32768,
+        "non_stack_linked_bytes": 11120,
+        "runtime_alignment_and_cache_bytes": 192,
+        "dma_buffer_bytes": 8192,
+        "bitmap_bytes": 256,
+        "stack_high_water_bytes": null
+      },
+      "logical_host_payload_bytes": {
+        "initial_database": 5240000,
+        "query": 2192,
+        "output": 320
+      },
+      "global": {
+        "eligible": 3,
+        "max_logic_cycles": 534160,
+        "mean_logic_cycles": 424584.25,
+        "min_logic_cycles": 119913,
+        "issued_instructions": 388332,
+        "load_balancing_efficiency": 0.7948634304328291,
+        "completion_weighted_issued_ipc": 0.22865426590835625,
+        "mram_read_bytes": 69248,
+        "metadata_column_reads_skipped": 191,
+        "metadata_blocks_terminated_early": 125,
+        "wram_linked_bytes_per_dpu": 43888,
+        "day_dma_bytes": 40000,
+        "size_dma_bytes": 18776,
+        "tag_dma_bytes": 8936,
+        "vector_dma_bytes": 1536
+      },
+      "per_dpu": [
+        {
+          "dpu": 0,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 1,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 4264,
+          "tag_dma_bytes": 1136,
+          "vector_dma_bytes": 512,
+          "logic_cycles": 534160,
+          "issued_instructions": 101611,
+          "issued_ipc": 0.19022577504867455,
+          "memory_controller_cycles": 3204960,
+          "mram_read_bytes": 15912,
+          "kernel_dma_requests_derived": {
+            "day": 32,
+            "size": 13,
+            "tags": 3,
+            "vector": 1
+          },
+          "metadata_column_reads_skipped": 48,
+          "metadata_blocks_terminated_early": 31
+        },
+        {
+          "dpu": 1,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 1,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 4208,
+          "tag_dma_bytes": 2048,
+          "vector_dma_bytes": 512,
+          "logic_cycles": 526742,
+          "issued_instructions": 104444,
+          "issued_ipc": 0.19828303040198048,
+          "memory_controller_cycles": 3160452,
+          "mram_read_bytes": 16768,
+          "kernel_dma_requests_derived": {
+            "day": 32,
+            "size": 9,
+            "tags": 4,
+            "vector": 1
+          },
+          "metadata_column_reads_skipped": 51,
+          "metadata_blocks_terminated_early": 31
+        },
+        {
+          "dpu": 2,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 1,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 3816,
+          "tag_dma_bytes": 2048,
+          "vector_dma_bytes": 512,
+          "logic_cycles": 517522,
+          "issued_instructions": 102182,
+          "issued_ipc": 0.1974447463103018,
+          "memory_controller_cycles": 3105132,
+          "mram_read_bytes": 16376,
+          "kernel_dma_requests_derived": {
+            "day": 32,
+            "size": 9,
+            "tags": 4,
+            "vector": 1
+          },
+          "metadata_column_reads_skipped": 51,
+          "metadata_blocks_terminated_early": 31
+        },
+        {
+          "dpu": 3,
+          "stored_vectors": 2500,
+          "examined": 2500,
+          "eligible": 0,
+          "day_dma_bytes": 10000,
+          "size_dma_bytes": 6488,
+          "tag_dma_bytes": 3704,
+          "vector_dma_bytes": 0,
+          "logic_cycles": 119913,
+          "issued_instructions": 80095,
+          "issued_ipc": 0.6679425917123247,
+          "memory_controller_cycles": 719478,
+          "mram_read_bytes": 20192,
+          "kernel_dma_requests_derived": {
+            "day": 32,
+            "size": 15,
+            "tags": 8,
+            "vector": 0
+          },
+          "metadata_column_reads_skipped": 41,
+          "metadata_blocks_terminated_early": 32
+        }
+      ],
+      "simulator_process_wall_seconds": 28.324613541000872,
+      "raw_report_on_vm": "build/metadata-early-stop/enabled-16/report.json"
+    }
+  ]
+}

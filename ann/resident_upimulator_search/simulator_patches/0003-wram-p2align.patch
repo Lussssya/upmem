@@ -1,0 +1,318 @@
+--- a/src/linker/kernel/section.go
++++ b/src/linker/kernel/section.go
+@@ -44,6 +44,7 @@
+ )
+ 
+ type Section struct {
++	alignment     int64
+ 	section_name  SectionName
+ 	name          string
+ 	section_flags map[SectionFlag]bool
+@@ -59,6 +60,7 @@
+ 	section_flags map[SectionFlag]bool,
+ 	section_type SectionType,
+ ) {
++	this.alignment = 1
+ 	this.section_name = section_name
+ 	this.name = name
+ 	this.section_flags = section_flags
+@@ -87,6 +89,16 @@
+ 
+ func (this *Section) SectionType() SectionType {
+ 	return this.section_type
++}
++
++func (this *Section) RequireAlignment(alignment int64) {
++	if alignment > this.alignment {
++		this.alignment = alignment
++	}
++}
++
++func (this *Section) Alignment() int64 {
++	return this.alignment
+ }
+ 
+ func (this *Section) Address() int64 {
+--- a/src/linker/kernel/label.go
++++ b/src/linker/kernel/label.go
+@@ -60,6 +60,10 @@
+ 	this.size = size
+ }
+ 
++func (this *Label) EncodedSize() int64 {
++	return this.byte_stream.Size()
++}
++
+ func (this *Label) ToByteStream() *encoding.ByteStream {
+ 	if this.size != this.byte_stream.Size() {
+ 		err := errors.New("size != byte stream's size")
+--- a/src/linker/logic/linker_script.go
++++ b/src/linker/logic/linker_script.go
+@@ -166,23 +166,26 @@
+ 	config_loader.Init()
+ 
+ 	cur_address := config_loader.WramOffset()
++	place := func(section *kernel.Section) {
++		mask := section.Alignment() - 1
++		cur_address = (cur_address + mask) &^ mask
++		section.SetAddress(cur_address)
++		cur_address += section.Size()
++	}
+ 
+ 	sys_zero := executable.Section(kernel.DATA, "__sys_zero")
+ 	if sys_zero != nil {
+-		sys_zero.SetAddress(cur_address)
+-		cur_address += sys_zero.Size()
++		place(sys_zero)
+ 	}
+ 
+ 	immediate_memory := executable.Section(kernel.DATA, "immediate_memory")
+ 	if immediate_memory != nil {
+-		immediate_memory.SetAddress(cur_address)
+-		cur_address += immediate_memory.Size()
++		place(immediate_memory)
+ 	}
+ 
+ 	for section, _ := range executable.Sections(kernel.DATA) {
+ 		if strings.Contains(section.Name(), "immediate_memory.") {
+-			section.SetAddress(cur_address)
+-			cur_address += section.Size()
++			place(section)
+ 		}
+ 	}
+ 
+@@ -190,14 +193,12 @@
+ 
+ 	rodata_default := executable.Section(kernel.RODATA, "")
+ 	if rodata_default != nil {
+-		rodata_default.SetAddress(cur_address)
+-		cur_address += rodata_default.Size()
++		place(rodata_default)
+ 	}
+ 
+ 	for section, _ := range executable.Sections(kernel.RODATA) {
+ 		if section.Name() != "" {
+-			section.SetAddress(cur_address)
+-			cur_address += section.Size()
++			place(section)
+ 		}
+ 	}
+ 
+@@ -205,27 +206,23 @@
+ 
+ 	bss_default := executable.Section(kernel.BSS, "")
+ 	if bss_default != nil {
+-		bss_default.SetAddress(cur_address)
+-		cur_address += bss_default.Size()
++		place(bss_default)
+ 	}
+ 
+ 	for section, _ := range executable.Sections(kernel.BSS) {
+ 		if section.Name() != "" {
+-			section.SetAddress(cur_address)
+-			cur_address += section.Size()
++			place(section)
+ 		}
+ 	}
+ 
+ 	sys_keep := executable.Section(kernel.DATA, "__sys_keep")
+ 	if sys_keep != nil {
+-		sys_keep.SetAddress(cur_address)
+-		cur_address += sys_keep.Size()
++		place(sys_keep)
+ 	}
+ 
+ 	data_default := executable.Section(kernel.DATA, "")
+ 	if data_default != nil {
+-		data_default.SetAddress(cur_address)
+-		cur_address += data_default.Size()
++		place(data_default)
+ 	}
+ 
+ 	for section, _ := range executable.Sections(kernel.DATA) {
+@@ -233,8 +230,7 @@
+ 			section.Name() != "__sys_keep" &&
+ 			!strings.Contains(section.Name(), "immediate_memory") &&
+ 			section.Name() != "" {
+-			section.SetAddress(cur_address)
+-			cur_address += section.Size()
++			place(section)
+ 		}
+ 	}
+ 
+@@ -242,8 +238,7 @@
+ 
+ 	dpu_host := executable.Section(kernel.DPU_HOST, "")
+ 	if dpu_host != nil {
+-		dpu_host.SetAddress(cur_address)
+-		cur_address += dpu_host.Size()
++		place(dpu_host)
+ 	}
+ 
+ 	// TODO(bongjoon.hyun@gmail.com): figure out ".data.__sys_profilng" section
+--- a/src/linker/kernel/executable.go
++++ b/src/linker/kernel/executable.go
+@@ -289,6 +289,10 @@
+ 	byte_stream.Init()
+ 
+ 	for _, wram_section := range wram_sections {
++		offset := wram_section.Address() - config_loader.WramOffset()
++		for byte_stream.Size() < offset {
++			byte_stream.Append(0)
++		}
+ 		byte_stream.Merge(wram_section.ToByteStream())
+ 	}
+ 
+--- a/src/linker/logic/label_assigner.go
++++ b/src/linker/logic/label_assigner.go
+@@ -25,6 +25,7 @@
+ 	this.walker.RegisterStmtCallback(stmt.BYTE, this.WalkByteStmt)
+ 	this.walker.RegisterStmtCallback(stmt.LONG_PROGRAM_COUNTER, this.WalkLongProgramCounterStmt)
+ 	this.walker.RegisterStmtCallback(stmt.LONG_SECTION_NAME, this.WalkLongSectionNameStmt)
++	this.walker.RegisterStmtCallback(stmt.P2_ALIGN, this.walkWramP2Align)
+ 	this.walker.RegisterStmtCallback(stmt.QUAD, this.WalkQuadStmt)
+ 	this.walker.RegisterStmtCallback(
+ 		stmt.SECTION_IDENTIFIER_NUMBER,
+@@ -116,6 +117,16 @@
+ func (this *LabelAssigner) Assign(executable *kernel.Executable) {
+ 	this.executable = executable
+ 	this.walker.Walk(executable.Ast())
++}
++
++func (this *LabelAssigner) walkWramP2Align(stmt_ *stmt.Stmt) {
++	section := this.executable.CurSection()
++	alignment := wramP2Alignment(section, stmt_)
++	if alignment != 0 {
++		section.RequireAlignment(alignment)
++		label := section.CurLabel()
++		label.SetSize(label.Size() + (-section.Size() & (alignment - 1)))
++	}
+ }
+ 
+ func (this *LabelAssigner) WalkAsciiStmt(stmt_ *stmt.Stmt) {
+--- a/src/linker/logic/instruction_assigner.go
++++ b/src/linker/logic/instruction_assigner.go
+@@ -32,6 +32,7 @@
+ 	this.walker.RegisterStmtCallback(stmt.BYTE, this.WalkByteStmt)
+ 	this.walker.RegisterStmtCallback(stmt.LONG_PROGRAM_COUNTER, this.WalkLongProgramCounterStmt)
+ 	this.walker.RegisterStmtCallback(stmt.LONG_SECTION_NAME, this.WalkLongSectionNameStmt)
++	this.walker.RegisterStmtCallback(stmt.P2_ALIGN, this.walkWramP2Align)
+ 	this.walker.RegisterStmtCallback(stmt.QUAD, this.WalkQuadStmt)
+ 	this.walker.RegisterStmtCallback(
+ 		stmt.SECTION_IDENTIFIER_NUMBER,
+@@ -121,7 +122,26 @@
+ 
+ func (this *InstructionAssigner) Assign(executable *kernel.Executable) {
+ 	this.executable = executable
++	// The sizing pass left each WRAM section cursor at its final label.
++	for _, kind := range []kernel.SectionName{kernel.BSS, kernel.DATA, kernel.DPU_HOST, kernel.RODATA} {
++		for section := range executable.Sections(kind) {
++			section.CheckoutLabel(section.HiddenLabelName())
++		}
++	}
+ 	this.walker.Walk(executable.Ast())
++}
++
++func (this *InstructionAssigner) walkWramP2Align(stmt_ *stmt.Stmt) {
++	section := this.executable.CurSection()
++	alignment := wramP2Alignment(section, stmt_)
++	if alignment != 0 {
++		label := section.CurLabel()
++		if padding := -(label.Address() + label.EncodedSize()) & (alignment - 1); padding != 0 {
++			zero := new(directive.ZeroDirective)
++			zero.Init(padding, 0)
++			label.Append(zero)
++		}
++	}
+ }
+ 
+ func (this *InstructionAssigner) WalkAsciiStmt(stmt_ *stmt.Stmt) {
+--- /dev/null
++++ b/src/linker/logic/wram_alignment.go
+@@ -0,0 +1,22 @@
++package logic
++
++import (
++	"strconv"
++	"uPIMulator/src/linker/kernel"
++	"uPIMulator/src/linker/parser/stmt"
++)
++
++// The WRAM data alignment fix leaves instruction and debug sections alone.
++func wramP2Alignment(section *kernel.Section, directive *stmt.Stmt) int64 {
++	switch section.SectionName() {
++	case kernel.BSS, kernel.DATA, kernel.DPU_HOST, kernel.RODATA:
++	default:
++		return 0
++	}
++	token := directive.P2AlignStmt().Expr().ProgramCounterExpr().Expr().PrimaryExpr().Token()
++	exponent, err := strconv.ParseUint(token.Attribute(), 10, 5)
++	if err != nil {
++		panic(err)
++	}
++	return int64(1) << exponent
++}
+--- /dev/null
++++ b/src/linker/logic/wram_alignment_test.go
+@@ -0,0 +1,61 @@
++package logic
++
++import (
++	"bytes"
++	"os"
++	"path/filepath"
++	"testing"
++	"uPIMulator/src/linker/kernel"
++	"uPIMulator/src/linker/lexer"
++	"uPIMulator/src/linker/parser"
++)
++
++func TestWramP2Align(t *testing.T) {
++	path := filepath.Join(t.TempDir(), "alignment.S")
++	assembly := `.section .data.__sys_zero,"aw",@progbits
++.byte 11
++.byte 12
++.byte 13
++.section .data.payload,"aw",@progbits
++.p2align 3
++scratch:
++.byte 21
++.p2align 3
++next:
++.byte 31
++tail:
++.byte 32
++`
++	if err := os.WriteFile(path, []byte(assembly), 0600); err != nil {
++		t.Fatal(err)
++	}
++	var lex lexer.Lexer
++	lex.Init()
++	var p parser.Parser
++	p.Init()
++	var exe kernel.Executable
++	exe.Init("alignment-test")
++	exe.SetAst(p.Parse(lex.Lex(path)))
++	var labels LabelAssigner
++	labels.Init()
++	labels.Assign(&exe)
++	script := wramTestLinker(1)
++	script.AssignWram(&exe)
++	var instructions InstructionAssigner
++	instructions.Init(script)
++	instructions.Assign(&exe)
++	for label, want := range map[string]int64{"scratch": 520, "next": 528} {
++		if got := exe.Label(label).Address(); got != want {
++			t.Fatalf("%s address = %d, want %d", label, got, want)
++		}
++	}
++	image := exe.WramByteStream()
++	got := make([]byte, image.Size())
++	for i := range got {
++		got[i] = image.Get(i)
++	}
++	want := []byte{11, 12, 13, 0, 0, 0, 0, 0, 21, 0, 0, 0, 0, 0, 0, 0, 31, 32}
++	if !bytes.Equal(got, want) {
++		t.Fatalf("WRAM image = %v, want %v", got, want)
++	}
++}

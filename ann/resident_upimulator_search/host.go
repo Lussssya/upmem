@@ -15,10 +15,15 @@ type SiftResidentSearch struct {
 }
 
 func (search *SiftResidentSearch) Init(parser *misc.CommandLineParser) {
-	for _, option := range []string{"num_channels", "num_ranks_per_channel", "num_tasklets"} {
+	for _, option := range []string{"num_channels", "num_ranks_per_channel"} {
 		if parser.IntParameter(option) != 1 {
-			panic("SIFT_RESIDENT_SEARCH requires one channel, one rank and one tasklet per DPU")
+			panic("SIFT_RESIDENT_SEARCH requires one channel and one rank")
 		}
+	}
+	switch parser.IntParameter("num_tasklets") {
+	case 1, 2, 4, 8, 16:
+	default:
+		panic("SIFT_RESIDENT_SEARCH requires 1, 2, 4, 8 or 16 tasklets per DPU")
 	}
 	switch parser.IntParameter("num_dpus_per_rank") {
 	case 1, 2, 4, 8:

@@ -1,0 +1,135 @@
+--- a/src/linker/logic/linker_script.go
++++ b/src/linker/logic/linker_script.go
+@@ -52,6 +52,9 @@
+ 
+ 	max_num_tasklets := config_loader.MaxNumTasklets()
+ 	stack_size := config_loader.StackSize()
++	if this.num_tasklets < 1 || this.num_tasklets > max_num_tasklets {
++		panic(fmt.Errorf("tasklet count must be in [1, %d]", max_num_tasklets))
++	}
+ 
+ 	this.linker_constants["NR_TASKLETS"] = new(LinkerConstant)
+ 	this.linker_constants["NR_TASKLETS"].Init("NR_TASKLETS")
+@@ -62,7 +65,11 @@
+ 
+ 		this.linker_constants[stack_size_tasklet] = new(LinkerConstant)
+ 		this.linker_constants[stack_size_tasklet].Init(stack_size_tasklet)
+-		this.linker_constants[stack_size_tasklet].SetValue(stack_size)
++		if i < this.num_tasklets {
++			this.linker_constants[stack_size_tasklet].SetValue(stack_size)
++		} else {
++			this.linker_constants[stack_size_tasklet].SetValue(0)
++		}
+ 	}
+ 
+ 	this.linker_constants["__atomic_start_addr"] = new(LinkerConstant)
+@@ -241,10 +248,14 @@
+ 
+ 	// TODO(bongjoon.hyun@gmail.com): figure out ".data.__sys_profilng" section
+ 
+-	// TODO(bongjoon.hyun@gmail.com): figure out ".data.stacks" section
+-
++	// The CRT references all 24 stack table entries, but only starts NR_TASKLETS.
++	cur_address = (cur_address + 7) &^ 7
+ 	for i := 0; i < config_loader.MaxNumTasklets(); i++ {
+ 		sys_stack_thread := "__sys_stack_thread_" + strconv.Itoa(i)
++		if i >= this.num_tasklets {
++			this.linker_constants[sys_stack_thread].SetValue(0)
++			continue
++		}
+ 		this.linker_constants[sys_stack_thread].SetValue(cur_address)
+ 
+ 		stack_size_tasklet := "STACK_SIZE_TASKLET_" + strconv.Itoa(i)
+@@ -265,9 +276,8 @@
+ 	)
+ 	this.linker_constants["__sys_heap_pointer_reset"].SetValue(cur_address)
+ 
+-	if cur_address >= config_loader.WramOffset()+config_loader.WramSize() {
+-		err := errors.New("address is larger than the WRAM end address")
+-		panic(err)
++	if used := cur_address - config_loader.WramOffset(); used > config_loader.WramSize() {
++		panic(fmt.Errorf("linked WRAM requires %d bytes, capacity is %d bytes", used, config_loader.WramSize()))
+ 	}
+ }
+ 
+--- /dev/null
++++ b/src/linker/logic/linker_wram_test.go
+@@ -0,0 +1,78 @@
++package logic
++
++import (
++	"fmt"
++	"strconv"
++	"strings"
++	"testing"
++	"uPIMulator/src/linker/kernel"
++	"uPIMulator/src/misc"
++)
++
++func wramTestLinker(tasklets int) *LinkerScript {
++	var parser misc.CommandLineParser
++	parser.Init()
++	parser.AddOption(misc.INT, "num_tasklets", strconv.Itoa(tasklets), "")
++	parser.AddOption(misc.INT, "min_access_granularity", "8", "")
++	var script LinkerScript
++	script.Init(&parser)
++	return &script
++}
++
++func wramTestExecutable(size int64) *kernel.Executable {
++	var executable kernel.Executable
++	executable.Init("wram-test")
++	executable.AddSection(kernel.BSS, "", nil, kernel.NOBITS)
++	section := executable.Section(kernel.BSS, "")
++	section.AppendLabel("buffer")
++	section.Label("buffer").SetSize(size)
++	return &executable
++}
++
++func TestLinkerWramStackReservations(t *testing.T) {
++	var config misc.ConfigLoader
++	for _, tasklets := range []int{1, 2, 4, 8, 16, 24} {
++		t.Run(strconv.Itoa(tasklets), func(t *testing.T) {
++			script := wramTestLinker(tasklets)
++			script.AssignWram(wramTestExecutable(13))
++			stackBase := config.WramOffset() + 16
++			for i := 0; i < 24; i++ {
++				suffix := strconv.Itoa(i)
++				addr := script.LinkerConstant("__sys_stack_thread_" + suffix).Value()
++				size := script.LinkerConstant("STACK_SIZE_TASKLET_" + suffix).Value()
++				wantAddr, wantSize := int64(0), int64(0)
++				if i < tasklets {
++					wantAddr, wantSize = stackBase+int64(i)*2048, 2048
++				}
++				if addr != wantAddr || size != wantSize {
++					t.Fatalf("stack %d = (%d, %d), want (%d, %d)", i, addr, size, wantAddr, wantSize)
++				}
++			}
++			stackEnd := stackBase + int64(tasklets)*2048
++			if cache := script.LinkerConstant("__sw_cache_buffer").Value(); cache != stackEnd {
++				t.Fatalf("cache starts at %d, stack end %d", cache, stackEnd)
++			}
++			if heap := script.LinkerConstant("__sys_heap_pointer_reset").Value(); heap != stackEnd+8*24 {
++				t.Fatalf("heap starts at %d, want %d", heap, stackEnd+8*24)
++			}
++		})
++	}
++}
++
++func TestLinkerWramCapacity(t *testing.T) {
++	const staticLimit = int64(64*1024 - 2048 - 8*24)
++	var config misc.ConfigLoader
++	script := wramTestLinker(1)
++	script.AssignWram(wramTestExecutable(staticLimit))
++	if heap := script.LinkerConstant("__sys_heap_pointer_reset").Value(); heap != config.WramOffset()+config.WramSize() {
++		t.Fatalf("heap at %d, expected exact WRAM end", heap)
++	}
++	t.Run("alignment pushes past limit", func(t *testing.T) {
++		defer func() {
++			if got := fmt.Sprint(recover()); !strings.Contains(got, "linked WRAM requires 65544 bytes, capacity is 65536 bytes") {
++				t.Fatalf("expected linked WRAM capacity rejection, got %q", got)
++			}
++		}()
++		wramTestLinker(1).AssignWram(wramTestExecutable(staticLimit + 1))
++	})
++}
