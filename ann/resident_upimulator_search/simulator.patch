@@ -1,0 +1,57 @@
+--- a/src/simulator/host/channel_transfer_read_job.go
++++ b/src/simulator/host/channel_transfer_read_job.go
+@@ -4,6 +4,7 @@
+ 	"errors"
+ 	"fmt"
+ 	"os"
++	"path/filepath"
+ 	"uPIMulator/src/abi/encoding"
+ 	"uPIMulator/src/misc"
+ 	"uPIMulator/src/simulator/channel"
+@@ -51,6 +52,20 @@
+ }
+ 
+ func (this *ChannelTransferReadJob) DumpActualOutput(byteStreams []*encoding.ByteStream) {
++	// The resident experiment uses one rank and one result symbol per execution.
++	if dir := os.Getenv("UPIMULATOR_RESIDENT_OUTPUT_DIR"); dir != "" {
++		for index, stream := range byteStreams {
++			path := filepath.Join(dir, fmt.Sprintf("dpu-%d", this.channel_message.DpuIds()[index]), "actual.bin")
++			data := make([]byte, stream.Size())
++			for i := range data {
++				data[i] = stream.Get(i)
++			}
++			if err := os.WriteFile(path, data, 0644); err != nil {
++				panic(err)
++			}
++		}
++		return
++	}
+ 	outputPath := os.Getenv("UPIMULATOR_ACTUAL_OUTPUT")
+ 	if outputPath == "" {
+ 		return
+--- a/src/simulator/cycle_job.go
++++ b/src/simulator/cycle_job.go
+@@ -1,8 +1,11 @@
+ package simulator
+ 
+ import (
++	"os"
+ 	"uPIMulator/src/simulator/dpu"
+ )
++
++var captureResidentCompletion = os.Getenv("UPIMULATOR_RESIDENT_OUTPUT_DIR") != ""
+ 
+ type CycleJob struct {
+ 	dpu *dpu.Dpu
+@@ -14,4 +17,11 @@
+ 
+ func (this *CycleJob) Execute() {
+ 	this.dpu.Cycle()
++	if captureResidentCompletion {
++		stats := this.dpu.StatFactory()
++		if stats.Value("completion_logic_cycles") == 0 && this.dpu.IsZombie() {
++			stats.Increment("completion_logic_cycles", this.dpu.Logic().StatFactory().Value("logic_cycle"))
++			stats.Increment("completion_memory_cycles", this.dpu.MemoryController().StatFactory().Value("memory_cycle"))
++		}
++	}
+ }
